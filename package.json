@@ -1,5 +1,39 @@
 {
   "name": "github-pr-paginator",
+  "version": "0.2.0",
+  "description": "A browser extension that makes it easy to review GitHub pull requests one after another and see which ones you've already seen.",
   "private": true,
-  "scripts": { "test": "node --test test/*.test.js" }
+  "type": "module",
+  "license": "MIT",
+  "author": "Justice Ekemezie",
+  "homepage": "https://github.com/ttebify/github-pr-paginator#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ttebify/github-pr-paginator.git"
+  },
+  "bugs": "https://github.com/ttebify/github-pr-paginator/issues",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "postinstall": "wxt prepare",
+    "dev": "wxt",
+    "dev:firefox": "wxt -b firefox",
+    "build": "wxt build",
+    "build:firefox": "wxt build -b firefox",
+    "zip": "wxt zip",
+    "zip:firefox": "wxt zip -b firefox",
+    "check": "biome check .",
+    "fix": "biome check --write .",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "typescript": "7.1.2",
+    "wxt": "0.21.5"
+  }
 }

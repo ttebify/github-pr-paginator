@@ -1,15 +1,24 @@
-const test = require("node:test");
-const assert = require("node:assert/strict");
-require("../extension/core.js");
-const { parsePr, isListPath, neighbors, position, defaultSnapshot } = globalThis.PRPaginator;
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  defaultSnapshot,
+  isListPath,
+  type ListItem,
+  neighbors,
+  type PullRequest,
+  parsePr,
+  position,
+  type Snapshot,
+} from "../src/list.ts";
 
 const SIZE = 3;
-const item = (n) => ({ path: `/o/r/pull/${n}`, title: `PR ${n}` });
-const num = (i) => i && parsePr(i.path).number;
+const item = (n: number): ListItem => ({ path: `/o/r/pull/${n}`, title: `PR ${n}` });
+const pull = (n: number) => parsePr(`/o/r/pull/${n}`) as PullRequest;
+const num = (i: ListItem | null) => i && Number(i.path.split("/").at(-1));
 
 // `list` is mutable, so tests can merge or open PRs between fetches.
-function server(list) {
-  const fetchPage = async (_url, page) => {
+function server(list: number[]) {
+  const fetchPage = async (_url: string, page: number) => {
     fetchPage.calls++;
     return {
       items: list.slice((page - 1) * SIZE, page * SIZE).map(item),
@@ -19,21 +28,26 @@ function server(list) {
   fetchPage.calls = 0;
   return fetchPage;
 }
-const snapshot = (list, page) => ({
-  listUrl: "/o/r/pulls", first: page, last: page, start: page === 1, end: false,
+const snapshot = (list: number[], page: number): Snapshot => ({
+  listUrl: "/o/r/pulls",
+  first: page,
+  last: page,
+  start: page === 1,
+  end: false,
   items: list.slice((page - 1) * SIZE, page * SIZE).map(item),
 });
-const around = async (snap, n, f) => {
-  const r = await neighbors(snap, parsePr(`/o/r/pull/${n}`), f);
+const around = async (snap: Snapshot, n: number, f: ReturnType<typeof server>) => {
+  const r = await neighbors(snap, pull(n), f);
   return r && [num(r.prev), num(r.next)];
 };
 
 test("parses PR and list URLs", () => {
-  assert.equal(parsePr("/o/r/pull/12/changes/abc").tab, "/changes");
-  assert.equal(parsePr("/o/r/pull/12").tab, "");
+  assert.equal(parsePr("/o/r/pull/12/changes/abc")?.tab, "/changes");
+  assert.equal(parsePr("/o/r/pull/12")?.tab, "");
   assert.equal(parsePr("/o/r/pulls"), null);
   assert.equal(parsePr("/o/r/issues/12"), null);
-  for (const p of ["/pulls", "/pulls/inbox", "/o/r/pulls", "/o/r/pulls/someone"]) assert.ok(isListPath(p));
+  for (const p of ["/pulls", "/pulls/inbox", "/o/r/pulls", "/o/r/pulls/someone"])
+    assert.ok(isListPath(p));
   assert.ok(!isListPath("/o/r/pull/1"));
 });
 
@@ -80,15 +94,12 @@ test("does not repeat a PR when a new one is opened mid-review", async () => {
 });
 
 test("default list finds every open or closed PR", async () => {
-  const list = [];
+  const list: number[] = [];
   for (let n = 200; n > 0; n -= 2) list.push(n);
   for (let n = 1; n <= 201; n++) {
     const f = server(list);
-    const snap = await defaultSnapshot(parsePr(`/o/r/pull/${n}`), f);
-    const expected = [
-      list.filter((x) => x > n).at(-1) ?? null,
-      list.find((x) => x < n) ?? null,
-    ];
+    const snap = await defaultSnapshot(pull(n), f);
+    const expected = [list.filter((x) => x > n).at(-1) ?? null, list.find((x) => x < n) ?? null];
     assert.deepEqual(await around(snap, n, f), expected, `PR ${n}`);
     assert.ok(f.calls <= 11, `${f.calls} fetches for PR ${n}`);
   }
@@ -96,7 +107,7 @@ test("default list finds every open or closed PR", async () => {
 
 test("handles a repo with no open PRs", async () => {
   const f = server([]);
-  const snap = await defaultSnapshot(parsePr("/o/r/pull/5"), f);
+  const snap = await defaultSnapshot(pull(5), f);
   assert.equal(await around(snap, 5, f), null);
 });
 
@@ -104,10 +115,10 @@ test("skips drafts, across pages too", async () => {
   const list = [9, 8, 7, 6, 5, 4, 3];
   const f = server(list);
   const drafts = new Set([8, 6, 5, 4]);
-  const skip = (i) => drafts.has(num(i));
-  const go = async (snap, n) => {
-    const r = await neighbors(snap, parsePr(`/o/r/pull/${n}`), f, skip);
-    return [num(r.prev), num(r.next)];
+  const skip = (i: ListItem) => drafts.has(num(i) ?? 0);
+  const go = async (snap: Snapshot, n: number) => {
+    const r = await neighbors(snap, pull(n), f, skip);
+    return r && [num(r.prev), num(r.next)];
   };
   assert.deepEqual(await go(snapshot(list, 1), 7), [9, 3]);
   assert.deepEqual(await go(snapshot(list, 3), 3), [7, null]);
@@ -115,8 +126,15 @@ test("skips drafts, across pages too", async () => {
 
 test("reports the position in the list", () => {
   const items = Array.from({ length: 25 }, (_, i) => item(100 - i));
-  const snap = { first: 1, last: 1, items, start: true, end: false };
-  const at = (s, n) => position(s, parsePr(`/o/r/pull/${n}`));
+  const snap: Snapshot = {
+    listUrl: "/o/r/pulls",
+    first: 1,
+    last: 1,
+    items,
+    start: true,
+    end: false,
+  };
+  const at = (s: Snapshot, n: number) => position(s, pull(n));
   assert.deepEqual(at(snap, 97), { at: 4, of: "25+" });
   assert.deepEqual(at({ ...snap, end: true }, 97), { at: 4, of: "25" });
   assert.deepEqual(at({ ...snap, first: 3, total: 881 }, 97), { at: 54, of: "881" });
@@ -125,10 +143,13 @@ test("reports the position in the list", () => {
 });
 
 test("the default list can include closed PRs", async () => {
-  const urls = [];
-  const f = async (url) => (urls.push(decodeURIComponent(url)), { items: [item(5)], maxPage: 1 });
-  await defaultSnapshot(parsePr("/o/r/pull/5"), f);
-  await defaultSnapshot(parsePr("/o/r/pull/5"), f, true);
-  assert.match(urls[0], /is:open/);
-  assert.doesNotMatch(urls[1], /is:open/);
+  const urls: string[] = [];
+  const f = async (url: string) => {
+    urls.push(decodeURIComponent(url));
+    return { items: [item(5)], maxPage: 1 };
+  };
+  await defaultSnapshot(pull(5), f);
+  await defaultSnapshot(pull(5), f, true);
+  assert.match(urls[0] ?? "", /is:open/);
+  assert.doesNotMatch(urls[1] ?? "", /is:open/);
 });

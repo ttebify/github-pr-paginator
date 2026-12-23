@@ -1,0 +1,438 @@
+/* Loaded into the extension's shadow root, so none of this reaches GitHub's page
+   and GitHub's own rules don't reach in. Custom properties do reach in, which is
+   how the bar follows GitHub's theme. Each has a light fallback in case GitHub
+   renames it. */
+
+:host {
+  --text: var(--fgColor-default, #1f2328);
+  --text-muted: var(--fgColor-muted, #59636e);
+  --text-disabled: var(--fgColor-disabled, #818b98);
+  --accent: var(--fgColor-accent, #0969da);
+  --accent-bg: var(--bgColor-accent-muted, #ddf4ff);
+  --border: var(--borderColor-default, #d1d9e0);
+  --surface: var(--overlay-bgColor, #fff);
+  --surface-muted: var(--bgColor-muted, #f6f8fa);
+  --surface-tabs: var(--button-default-bgColor-rest, #f6f8fa);
+  --highlight: var(--bgColor-neutral-muted, #818b981f);
+  --focus: var(--focus-outlineColor, #0969da);
+  --shadow-bar: var(--shadow-floating-small, 0 4px 12px rgb(0 0 0 / 0.2));
+  --shadow-panel: var(--shadow-floating-large, 0 12px 32px rgb(0 0 0 / 0.25));
+
+  --open: var(--fgColor-open, #1a7f37);
+  --merged: var(--fgColor-done, #8250df);
+  --closed: var(--fgColor-closed, #d1242f);
+  --open-bg: var(--bgColor-open-emphasis, #1f883d);
+  --draft-bg: var(--bgColor-draft-emphasis, #59636e);
+  --merged-bg: var(--bgColor-done-emphasis, #8250df);
+  --closed-bg: var(--bgColor-closed-emphasis, #cf222e);
+  --added: var(--fgColor-success, #1a7f37);
+  --deleted: var(--fgColor-danger, #d1242f);
+
+  display: block;
+}
+
+/* --- Shared --------------------------------------------------------------- */
+
+* {
+  box-sizing: border-box;
+}
+
+.bar,
+[popover] {
+  font:
+    400 12px / 18px -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    "Noto Sans",
+    Helvetica,
+    Arial,
+    sans-serif;
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+[popover] {
+  position: fixed;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-panel);
+}
+
+h2,
+h3,
+p {
+  margin: 0;
+  font-size: inherit;
+}
+
+header {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+header h2 {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+code {
+  font:
+    11px / 1.5 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+}
+
+svg {
+  display: block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.link {
+  color: var(--accent);
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+/* --- Bar ------------------------------------------------------------------ */
+
+.bar {
+  position: fixed;
+  z-index: 90;
+  display: flex;
+  height: 34px;
+  overflow: hidden;
+  font-weight: 500;
+  white-space: nowrap;
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow-bar);
+}
+
+:host([position="bottom-left"]) .bar {
+  bottom: 16px;
+  left: 16px;
+}
+
+:host([position="bottom-center"]) .bar {
+  bottom: 16px;
+  left: 50%;
+  translate: -50%;
+}
+
+:host([position="bottom-right"]) .bar {
+  right: 16px;
+  bottom: 16px;
+}
+
+/* --top and --right are set by placeOverTabs in bar.ts. */
+:host([position="top"]) .bar {
+  position: absolute;
+  top: var(--top);
+  right: var(--right);
+  z-index: 30;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--surface-tabs);
+  box-shadow: none;
+}
+
+.bar > * {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px;
+  cursor: pointer;
+}
+
+.bar > * + * {
+  border-left: 1px solid var(--border);
+}
+
+.bar > [href]:hover,
+.bar > button:hover {
+  background: var(--highlight);
+}
+
+.bar > a:not([href]) {
+  color: var(--text-disabled);
+  cursor: default;
+}
+
+.bar > [hidden] {
+  display: none;
+}
+
+/* --- Preview -------------------------------------------------------------- */
+
+#preview:popover-open {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px;
+}
+
+.card + .card {
+  border-left: 1px solid var(--border);
+}
+
+.card.active {
+  background: var(--surface-muted);
+}
+
+.card h3 {
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.card a:hover {
+  color: var(--accent);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.branches {
+  overflow-wrap: anywhere;
+}
+
+.branches code {
+  padding: 2px 5px;
+  border-radius: 6px;
+  color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px 1px 6px;
+  border-radius: 99px;
+  font-weight: 500;
+  color: #fff;
+}
+
+.state svg {
+  width: 12px;
+  height: 12px;
+}
+
+.state.open {
+  background: var(--open-bg);
+}
+
+.state.draft {
+  background: var(--draft-bg);
+}
+
+.state.merged {
+  background: var(--merged-bg);
+}
+
+.state.closed {
+  background: var(--closed-bg);
+}
+
+.added {
+  color: var(--added);
+  font-weight: 600;
+}
+
+.deleted {
+  color: var(--deleted);
+  font-weight: 600;
+}
+
+.body {
+  position: relative;
+  max-height: 220px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  mask-image: linear-gradient(#000 180px, transparent 220px);
+}
+
+.body > * {
+  margin: 0 0 8px;
+}
+
+.body h4 {
+  font-size: 12px;
+}
+
+.body ul,
+.body ol {
+  padding-left: 20px;
+}
+
+.body pre {
+  white-space: pre-wrap;
+}
+
+.body code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--highlight);
+}
+
+.body pre code {
+  padding: 0;
+  background: none;
+}
+
+/* --- List ----------------------------------------------------------------- */
+
+#list:popover-open {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.items {
+  position: relative;
+  padding: 8px;
+  overflow: auto;
+}
+
+.items a {
+  display: grid;
+  grid-template-columns: 16px 1fr 16px;
+  gap: 2px 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+}
+
+.items a:hover {
+  background: var(--highlight);
+}
+
+.items a[aria-current] {
+  background: var(--accent-bg);
+}
+
+.items .title {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.items .meta {
+  grid-column: 2;
+}
+
+.icon.open {
+  color: var(--open);
+}
+
+.icon.draft {
+  color: var(--text-muted);
+}
+
+.icon.merged {
+  color: var(--merged);
+}
+
+.icon.closed {
+  color: var(--closed);
+}
+
+/* --- Settings ------------------------------------------------------------- */
+
+#settings:popover-open {
+  display: grid;
+}
+
+fieldset {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 16px;
+  border: 0;
+}
+
+fieldset + fieldset {
+  border-top: 1px solid var(--border);
+}
+
+legend {
+  float: left;
+  padding: 0;
+  font-weight: 600;
+}
+
+label {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  gap: 0 8px;
+  cursor: pointer;
+}
+
+label input {
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+
+label .muted {
+  grid-column: 2;
+}
+
+.clear {
+  all: unset;
+  justify-self: start;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+/* --- Overrides ------------------------------------------------------------ */
+
+/* Last, so it also wins over the `all: unset` rules above. */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+@media (max-width: 600px) {
+  #preview:popover-open {
+    grid-template-columns: 1fr;
+  }
+
+  .card + .card {
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
+}
+
+@media print {
+  :host {
+    display: none;
+  }
+}

@@ -1,2 +1,8 @@
 node_modules/
+.output/
+.wxt/
+.local/
+test-results/
+playwright-report/
+.env*
 .DS_Store
