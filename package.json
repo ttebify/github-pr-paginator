@@ -1,0 +1,5 @@
+{
+  "name": "github-pr-paginator",
+  "private": true,
+  "scripts": { "test": "node --test test/*.test.js" }
+}

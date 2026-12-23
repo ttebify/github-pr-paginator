@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "PR Paginator for GitHub",
+  "version": "0.1.0",
+  "description": "Go to the next or previous pull request without returning to the list.",
+  "content_scripts": [
+    {
+      "matches": ["https://github.com/*"],
+      "js": ["core.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

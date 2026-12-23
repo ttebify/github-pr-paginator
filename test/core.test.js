@@ -1,0 +1,101 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+require("../extension/core.js");
+const { parsePr, isListPath, neighbors, defaultSnapshot } = globalThis.PRPaginator;
+
+const SIZE = 3;
+const item = (n) => ({ path: `/o/r/pull/${n}`, title: `PR ${n}` });
+const num = (i) => i && parsePr(i.path).number;
+
+// `list` is mutable, so tests can merge or open PRs between fetches.
+function server(list) {
+  const fetchPage = async (_url, page) => {
+    fetchPage.calls++;
+    return {
+      items: list.slice((page - 1) * SIZE, page * SIZE).map(item),
+      maxPage: Math.ceil(list.length / SIZE),
+    };
+  };
+  fetchPage.calls = 0;
+  return fetchPage;
+}
+const snapshot = (list, page) => ({
+  listUrl: "/o/r/pulls", first: page, last: page, start: page === 1, end: false,
+  items: list.slice((page - 1) * SIZE, page * SIZE).map(item),
+});
+const around = async (snap, n, f) => {
+  const r = await neighbors(snap, parsePr(`/o/r/pull/${n}`), f);
+  return r && [num(r.prev), num(r.next)];
+};
+
+test("parses PR and list URLs", () => {
+  assert.equal(parsePr("/o/r/pull/12/changes/abc").tab, "/changes");
+  assert.equal(parsePr("/o/r/pull/12").tab, "");
+  assert.equal(parsePr("/o/r/pulls"), null);
+  assert.equal(parsePr("/o/r/issues/12"), null);
+  for (const p of ["/pulls", "/pulls/inbox", "/o/r/pulls", "/o/r/pulls/someone"]) assert.ok(isListPath(p));
+  assert.ok(!isListPath("/o/r/pull/1"));
+});
+
+test("moves within a page without fetching", async () => {
+  const list = [9, 4, 7, 1];
+  const f = server(list);
+  assert.deepEqual(await around(snapshot(list, 1), 4, f), [9, 7]);
+  assert.equal(f.calls, 0);
+});
+
+test("crosses page boundaries both ways and stops at the ends", async () => {
+  const list = [9, 4, 7, 1, 8, 2, 5];
+  const f = server(list);
+  const snap = snapshot(list, 2);
+  assert.deepEqual(await around(snap, 1, f), [7, 8]);
+  assert.deepEqual(await around(snap, 2, f), [8, 5]);
+  assert.deepEqual(await around(snap, 5, f), [2, null]);
+  assert.deepEqual(await around(snap, 9, f), [null, 4]);
+});
+
+test("a full last page ends the list", async () => {
+  const list = [3, 2, 1];
+  assert.deepEqual(await around(snapshot(list, 1), 1, server(list)), [2, null]);
+});
+
+test("does not skip a PR when others are merged mid-review", async () => {
+  const list = [9, 4, 7, 1, 8, 2];
+  const f = server(list);
+  const snap = snapshot(list, 1);
+  list.splice(0, 2); // 9 and 4 merged: 1 and 8 move up to page 1
+  assert.deepEqual(await around(snap, 7, f), [4, 1]);
+  assert.deepEqual(await around(snap, 1, f), [7, 8]);
+});
+
+test("does not repeat a PR when a new one is opened mid-review", async () => {
+  const list = [9, 8, 7, 6, 5, 4];
+  const f = server(list);
+  const snap = snapshot(list, 1);
+  list.unshift(10);
+  assert.deepEqual(await around(snap, 7, f), [8, 6]);
+
+  const back = snapshot([9, 8, 7, 6, 5, 4], 2);
+  assert.deepEqual(await around(back, 6, f), [7, 5]);
+});
+
+test("default list finds every open or closed PR", async () => {
+  const list = [];
+  for (let n = 200; n > 0; n -= 2) list.push(n);
+  for (let n = 1; n <= 201; n++) {
+    const f = server(list);
+    const snap = await defaultSnapshot(parsePr(`/o/r/pull/${n}`), f);
+    const expected = [
+      list.filter((x) => x > n).at(-1) ?? null,
+      list.find((x) => x < n) ?? null,
+    ];
+    assert.deepEqual(await around(snap, n, f), expected, `PR ${n}`);
+    assert.ok(f.calls <= 11, `${f.calls} fetches for PR ${n}`);
+  }
+});
+
+test("handles a repo with no open PRs", async () => {
+  const f = server([]);
+  const snap = await defaultSnapshot(parsePr("/o/r/pull/5"), f);
+  assert.equal(await around(snap, 5, f), null);
+});
