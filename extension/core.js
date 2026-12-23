@@ -3,12 +3,17 @@
 // A snapshot is a window onto a GitHub PR list:
 //   listUrl   path + query of the list, without `page`
 //   first/last  the page numbers covered by `items`
-//   items     [{ path: "/owner/repo/pull/1", title }] in list order
+//   items     [{ path: "/owner/repo/pull/1", title, state, author }] in list order
 //   start/end true once we know there is nothing before/after `items`
+//   total     how many PRs the whole list has, if GitHub told us
 //   byNumber  true for the default list, which is sorted newest first
+//   closed    true if the default list includes closed PRs
 globalThis.PRPaginator = (() => {
   const PR_PATH = /^\/([^/]+\/[^/]+)\/pull\/(\d+)(?:\/([^/]+))?/;
   const LIST_PATH = /^\/(?:[^/]+\/[^/]+\/)?pulls(?:\/|$)/;
+  const PAGE_SIZE = 25;
+  // How far to look past drafts before giving up.
+  const MAX_PAGES = 10;
   const TABS = new Set(["files", "changes", "commits", "checks"]);
 
   function parsePr(pathname) {
@@ -38,32 +43,30 @@ globalThis.PRPaginator = (() => {
     return unique(at < 0 ? items : items.slice(0, at));
   }
 
-  // Merging or opening PRs shifts items across page boundaries, so the edge
-  // page is re-read along with the new one. Otherwise items would be skipped.
+  // Adds one more page to the snapshot. Merging or opening PRs shifts items
+  // across page boundaries, so the edge page is re-read along with the new one.
+  // Otherwise items would be skipped.
   async function extend(snap, dir, fetchPage) {
-    const flag = dir > 0 ? "end" : "start";
-    for (let tries = 0; tries < 3 && !snap[flag]; tries++) {
-      const edge = dir > 0 ? snap.last : snap.first;
-      const target = edge + dir;
-      if (target < 1) {
-        snap.start = true;
-        return;
-      }
-      const [near, far] = await Promise.all([
-        fetchPage(snap.listUrl, edge),
-        fetchPage(snap.listUrl, target),
-      ]);
-      const fresh = beyond(snap, dir > 0 ? [near, far] : [far, near], dir);
-      if (dir > 0) {
-        snap.items.push(...fresh);
-        if (far.items.length) snap.last = target;
-        else snap.end = true;
-      } else {
-        snap.items.unshift(...fresh);
-        snap.first = target;
-        if (!far.items.length || target === 1) snap.start = true;
-      }
-      if (fresh.length) return;
+    const edge = dir > 0 ? snap.last : snap.first;
+    const target = edge + dir;
+    if (target < 1) {
+      snap.start = true;
+      return;
+    }
+    const [near, far] = await Promise.all([
+      fetchPage(snap.listUrl, edge),
+      fetchPage(snap.listUrl, target),
+    ]);
+    snap.total = near.total ?? snap.total;
+    const fresh = beyond(snap, dir > 0 ? [near, far] : [far, near], dir);
+    if (dir > 0) {
+      snap.items.push(...fresh);
+      if (far.items.length) snap.last = target;
+      else snap.end = true;
+    } else {
+      snap.items.unshift(...fresh);
+      snap.first = target;
+      if (!far.items.length || target === 1) snap.start = true;
     }
   }
 
@@ -72,33 +75,50 @@ globalThis.PRPaginator = (() => {
     return items.filter((i) => !seen.has(i.path) && seen.add(i.path));
   }
 
-  // Returns { prev, next }, or null when the snapshot does not cover this PR.
-  async function neighbors(snap, pr, fetchPage) {
-    const around = () => {
-      const i = indexOf(snap, pr.path);
-      if (i >= 0) return [i - 1, i + 1];
-      // A closed PR is not in the default list, but its number has a place in it.
-      if (!snap.byNumber || !snap.items.length) return null;
-      if (!same(parsePr(snap.items[0].path).repo, pr.repo)) return null;
-      const at = snap.items.findIndex((item) => numberOf(item) < pr.number);
-      return at < 0 ? [snap.items.length - 1, snap.items.length] : [at - 1, at];
-    };
-    let pos = around();
-    if (!pos) return null;
-    if (pos[0] < 0 && !snap.start) {
-      await extend(snap, -1, fetchPage);
-      pos = around();
-    }
-    if (pos[1] >= snap.items.length && !snap.end) {
-      await extend(snap, 1, fetchPage);
-      pos = around();
-    }
-    return { prev: snap.items[pos[0]] ?? null, next: snap.items[pos[1]] ?? null };
+  // The indexes either side of `pr`, or null when the snapshot does not cover it.
+  function around(snap, pr) {
+    const i = indexOf(snap, pr.path);
+    if (i >= 0) return [i - 1, i + 1];
+    // A closed PR is not in the default list, but its number has a place in it.
+    if (!snap.byNumber || !snap.items.length) return null;
+    if (!same(parsePr(snap.items[0].path).repo, pr.repo)) return null;
+    const at = snap.items.findIndex((item) => numberOf(item) < pr.number);
+    return at < 0 ? [snap.items.length - 1, snap.items.length] : [at - 1, at];
   }
 
-  // Finds the page of the repo's open PRs (newest first) where `pr` belongs.
-  async function defaultSnapshot(pr, fetchPage) {
-    const q = encodeURIComponent("is:pr is:open sort:created-desc");
+  async function find(snap, pr, dir, fetchPage, skip) {
+    for (let pages = 0; ; pages++) {
+      const start = around(snap, pr)[dir > 0 ? 1 : 0];
+      for (let i = start; snap.items[i]; i += dir) {
+        if (!skip(snap.items[i])) return snap.items[i];
+      }
+      if (snap[dir > 0 ? "end" : "start"] || pages === MAX_PAGES) return null;
+      await extend(snap, dir, fetchPage);
+    }
+  }
+
+  // Returns { prev, next }, or null when the snapshot does not cover this PR.
+  async function neighbors(snap, pr, fetchPage, skip = () => false) {
+    if (!around(snap, pr)) return null;
+    const prev = await find(snap, pr, -1, fetchPage, skip);
+    const next = await find(snap, pr, 1, fetchPage, skip);
+    return { prev, next };
+  }
+
+  // Where `pr` is in the list: { at: 4, of: "25+" }, or null if it is not in it.
+  function position(snap, pr) {
+    const i = indexOf(snap, pr.path);
+    if (i < 0) return null;
+    const before = (snap.first - 1) * PAGE_SIZE;
+    const loaded = before + snap.items.length;
+    if (snap.total) return { at: before + i + 1, of: String(Math.max(snap.total, loaded)) };
+    const complete = snap.end || snap.items.length % PAGE_SIZE > 0;
+    return { at: before + i + 1, of: complete ? String(loaded) : `${loaded}+` };
+  }
+
+  // Finds the page of the repo's PRs (newest first) where `pr` belongs.
+  async function defaultSnapshot(pr, fetchPage, closed = false) {
+    const q = encodeURIComponent(`is:pr ${closed ? "" : "is:open "}sort:created-desc`);
     const listUrl = `/${pr.repo}/pulls?q=${q}`;
     let page = 1;
     let result = await fetchPage(listUrl, 1);
@@ -121,9 +141,11 @@ globalThis.PRPaginator = (() => {
       items: result.items,
       start: page === 1,
       end: result.items.length === 0,
+      total: result.total,
       byNumber: true,
+      closed,
     };
   }
 
-  return { parsePr, isListPath, indexOf, neighbors, defaultSnapshot, unique };
+  return { parsePr, isListPath, indexOf, neighbors, position, defaultSnapshot, unique };
 })();

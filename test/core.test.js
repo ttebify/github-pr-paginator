@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../extension/core.js");
-const { parsePr, isListPath, neighbors, defaultSnapshot } = globalThis.PRPaginator;
+const { parsePr, isListPath, neighbors, position, defaultSnapshot } = globalThis.PRPaginator;
 
 const SIZE = 3;
 const item = (n) => ({ path: `/o/r/pull/${n}`, title: `PR ${n}` });
@@ -98,4 +98,37 @@ test("handles a repo with no open PRs", async () => {
   const f = server([]);
   const snap = await defaultSnapshot(parsePr("/o/r/pull/5"), f);
   assert.equal(await around(snap, 5, f), null);
+});
+
+test("skips drafts, across pages too", async () => {
+  const list = [9, 8, 7, 6, 5, 4, 3];
+  const f = server(list);
+  const drafts = new Set([8, 6, 5, 4]);
+  const skip = (i) => drafts.has(num(i));
+  const go = async (snap, n) => {
+    const r = await neighbors(snap, parsePr(`/o/r/pull/${n}`), f, skip);
+    return [num(r.prev), num(r.next)];
+  };
+  assert.deepEqual(await go(snapshot(list, 1), 7), [9, 3]);
+  assert.deepEqual(await go(snapshot(list, 3), 3), [7, null]);
+});
+
+test("reports the position in the list", () => {
+  const items = Array.from({ length: 25 }, (_, i) => item(100 - i));
+  const snap = { first: 1, last: 1, items, start: true, end: false };
+  const at = (s, n) => position(s, parsePr(`/o/r/pull/${n}`));
+  assert.deepEqual(at(snap, 97), { at: 4, of: "25+" });
+  assert.deepEqual(at({ ...snap, end: true }, 97), { at: 4, of: "25" });
+  assert.deepEqual(at({ ...snap, first: 3, total: 881 }, 97), { at: 54, of: "881" });
+  assert.deepEqual(at({ ...snap, items: items.slice(0, 7) }, 97), { at: 4, of: "7" });
+  assert.equal(at(snap, 1), null);
+});
+
+test("the default list can include closed PRs", async () => {
+  const urls = [];
+  const f = async (url) => (urls.push(decodeURIComponent(url)), { items: [item(5)], maxPage: 1 });
+  await defaultSnapshot(parsePr("/o/r/pull/5"), f);
+  await defaultSnapshot(parsePr("/o/r/pull/5"), f, true);
+  assert.match(urls[0], /is:open/);
+  assert.doesNotMatch(urls[1], /is:open/);
 });

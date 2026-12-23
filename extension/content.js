@@ -1,55 +1,51 @@
 (() => {
-  const { parsePr, isListPath, indexOf, neighbors, defaultSnapshot, unique } =
-    globalThis.PRPaginator;
-  const KEY = "pr-paginator:snapshot";
+  const { parsePr, isListPath, indexOf, neighbors, defaultSnapshot } = globalThis.PRPaginator;
+  const { readItems, fetchPage } = globalThis.PRPaginatorGitHub;
+  const LIST_KEY = "pr-paginator:snapshot";
+  const SETTINGS_KEY = "pr-paginator:settings";
+  const VISITED_KEY = "pr-paginator:visited";
   const SHARED_TTL = 12 * 60 * 60 * 1000;
-
-  // --- Reading lists ---------------------------------------------------------
-
-  function readItems(doc) {
-    // The second selector is GitHub's older list markup.
-    const links = doc.querySelectorAll(
-      'a[data-testid="listitem-title-link"], a[id^="issue_"][id$="_link"]',
-    );
-    const items = [];
-    for (const a of links) {
-      const pr = parsePr(new URL(a.getAttribute("href"), location.origin).pathname);
-      if (pr) items.push({ path: pr.path, title: a.textContent.trim() });
-    }
-    return unique(items);
-  }
-
-  async function fetchPage(listUrl, page) {
-    const url = new URL(listUrl, location.origin);
-    url.searchParams.set("page", page);
-    const res = await fetch(url, { headers: { Accept: "text/html" } });
-    if (!res.ok) throw new Error(`GitHub returned ${res.status}`);
-    const doc = new DOMParser().parseFromString(await res.text(), "text/html");
-    const pages = [...doc.querySelectorAll('a[href*="page="]')].map((a) =>
-      Number(new URL(a.getAttribute("href"), location.origin).searchParams.get("page")),
-    );
-    return { items: readItems(doc), maxPage: Math.max(1, ...pages.filter(Boolean)) };
-  }
+  const MAX_VISITED = 2000;
+  const DEFAULTS = {
+    position: "bottom-center",
+    previews: true,
+    skipDrafts: false,
+    includeClosed: false,
+  };
 
   // --- Storage ---------------------------------------------------------------
   // sessionStorage keeps each tab on its own list. localStorage hands the list
-  // to PRs opened in a new tab.
+  // to PRs opened in a new tab, and holds settings and visited marks.
 
-  function load(storage) {
+  function load(storage, key) {
     try {
-      return JSON.parse(storage.getItem(KEY));
+      return JSON.parse(storage.getItem(key));
     } catch {
       return null;
     }
   }
 
-  function save(storage, snap) {
+  function save(storage, key, value) {
     try {
-      storage.setItem(KEY, JSON.stringify(snap));
+      storage.setItem(key, JSON.stringify(value));
     } catch {
       // Storage full or blocked: navigation still works, only without the cache.
     }
   }
+
+  let settings = { ...DEFAULTS, ...load(localStorage, SETTINGS_KEY) };
+  let visited = new Set(load(localStorage, VISITED_KEY));
+
+  function markVisited(pr) {
+    const key = pr.path.toLowerCase();
+    // Read again first, because other tabs add to it too.
+    visited = new Set(load(localStorage, VISITED_KEY));
+    visited.delete(key);
+    visited.add(key);
+    save(localStorage, VISITED_KEY, [...visited].slice(-MAX_VISITED));
+  }
+
+  // --- Lists -----------------------------------------------------------------
 
   function captureList(event) {
     if (!isListPath(location.pathname)) return;
@@ -69,101 +65,66 @@
       savedAt: Date.now(),
     };
     if (indexOf(snap, pr.path) < 0) return;
-    save(sessionStorage, snap);
-    save(localStorage, snap);
+    save(sessionStorage, LIST_KEY, snap);
+    save(localStorage, LIST_KEY, snap);
   }
 
   async function resolve(pr) {
-    const shared = load(localStorage);
-    const candidates = [load(sessionStorage)];
+    const shared = load(localStorage, LIST_KEY);
+    const candidates = [load(sessionStorage, LIST_KEY)];
     if (shared && Date.now() - shared.savedAt < SHARED_TTL) candidates.push(shared);
 
-    let snap = candidates.find((s) => s && indexOf(s, pr.path) >= 0);
-    snap ??= await defaultSnapshot(pr, fetchPage);
-    const result = await neighbors(snap, pr, fetchPage);
-    return { snap, prev: result?.prev ?? null, next: result?.next ?? null };
+    const { includeClosed, skipDrafts } = settings;
+    let snap = candidates.find(
+      (s) =>
+        s && indexOf(s, pr.path) >= 0 && (!s.byNumber || Boolean(s.closed) === includeClosed),
+    );
+    snap ??= await defaultSnapshot(pr, fetchPage, includeClosed);
+    const skip = (item) => skipDrafts && item.state === "draft";
+    const result = await neighbors(snap, pr, fetchPage, skip);
+    return { pr, snap, prev: result?.prev ?? null, next: result?.next ?? null };
   }
 
-  // --- UI --------------------------------------------------------------------
+  // --- Page ------------------------------------------------------------------
 
-  const host = document.createElement("div");
-  host.id = "pr-paginator";
-  const root = host.attachShadow({ mode: "open" });
-  root.innerHTML = `
-    <style>
-      nav {
-        position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
-        z-index: 90; display: flex; overflow: hidden;
-        font: 500 12px/20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        color: var(--fgColor-default, #1f2328);
-        background: var(--overlay-bgColor, var(--bgColor-default, #fff));
-        border: 1px solid var(--borderColor-default, #d1d9e0);
-        border-radius: 8px;
-        box-shadow: var(--shadow-floating-small, 0 4px 12px rgb(0 0 0 / .2));
-      }
-      a, button {
-        all: unset; box-sizing: border-box; padding: 6px 12px; cursor: pointer;
-        white-space: nowrap;
-      }
-      a + a, button { border-left: 1px solid var(--borderColor-default, #d1d9e0); }
-      a[href]:hover, button:hover { background: var(--bgColor-neutral-muted, #818b981f); }
-      a:focus-visible, button:focus-visible {
-        outline: 2px solid var(--focus-outlineColor, #0969da); outline-offset: -2px;
-        border-radius: 8px;
-      }
-      a:not([href]) { color: var(--fgColor-disabled, #818b98); cursor: default; }
-      [hidden] { display: none; }
-      @media print { nav { display: none; } }
-    </style>
-    <nav aria-label="Pull request navigation">
-      <a id="prev">‹ Prev</a>
-      <a id="list">Loading…</a>
-      <a id="next">Next ›</a>
-      <button id="retry" hidden>Retry</button>
-    </nav>`;
-  const ui = Object.fromEntries(
-    ["prev", "list", "next", "retry"].map((id) => [id, root.getElementById(id)]),
-  );
-
-  function setLink(el, href, title) {
-    if (href) el.setAttribute("href", href);
-    else el.removeAttribute("href");
-    el.title = title;
-  }
-
-  function setTarget(el, item, tab, key, emptyText) {
-    if (!item) return setLink(el, null, emptyText);
-    const { number, repo } = parsePr(item.path);
-    setLink(el, item.path + tab, `${item.title}\n${repo}#${number}  (press ${key})`);
-  }
+  const ui = globalThis.PRPaginatorUI.create({
+    getSettings: () => settings,
+    onSetting(name, value) {
+      settings = { ...settings, [name]: value };
+      save(localStorage, SETTINGS_KEY, settings);
+      applySettings(name);
+    },
+    isVisited: (path) => visited.has(path.toLowerCase()),
+    onClearVisited() {
+      visited = new Set();
+      save(localStorage, VISITED_KEY, []);
+    },
+    onRetry: () => render(parsePr(location.pathname)),
+  });
 
   let run = 0;
   async function render(pr) {
     const id = ++run;
-    setLink(ui.prev, null, "");
-    setLink(ui.next, null, "");
-    setLink(ui.list, null, "");
-    ui.list.textContent = "Loading…";
-    ui.retry.hidden = true;
+    ui.showLoading();
     try {
-      const { snap, prev, next } = await resolve(pr);
+      const result = await resolve(pr);
       if (id !== run) return;
-      save(sessionStorage, snap);
-      setTarget(ui.prev, prev, pr.tab, "[", "Start of the list");
-      setTarget(ui.next, next, pr.tab, "]", "End of the list");
-      const url = new URL(snap.listUrl, location.origin);
-      ui.list.textContent = snap.byNumber ? "Open PRs" : "Your list";
-      setLink(ui.list, snap.listUrl, url.searchParams.get("q") ?? "Back to the list");
+      save(sessionStorage, LIST_KEY, result.snap);
+      ui.showResult(result);
     } catch (error) {
-      if (id !== run) return;
-      ui.list.textContent = "Couldn't load the list";
-      ui.list.title = error.message;
-      ui.retry.hidden = false;
+      if (id === run) ui.showError(error);
     }
   }
 
+  function applySettings(changed) {
+    const pr = parsePr(location.pathname);
+    if (!pr) return;
+    sync();
+    if (changed !== "position") render(pr);
+  }
+
   function onKey(event) {
-    if (event.defaultPrevented || event.repeat || event.metaKey || !host.isConnected) return;
+    if (event.defaultPrevented || event.repeat || event.metaKey || !ui.host.isConnected) return;
     // AltGr reports as ctrl+alt, and many layouts need it to type brackets.
     if ((event.ctrlKey || event.altKey) && !event.getModifierState("AltGraph")) return;
     const target = event.composedPath()[0];
@@ -176,20 +137,28 @@
   // watching the URL is the only signal that covers all of them.
   let shown = null;
   function sync() {
+    if (!document.body) return;
     const pr = parsePr(location.pathname);
     const current = pr && pr.path + pr.tab;
-    if (pr && !host.isConnected) document.documentElement.append(host);
-    if (!pr) host.remove();
+    if (pr) ui.attach();
+    else ui.detach();
     if (current === shown) return;
     shown = current;
-    if (pr) render(pr);
+    if (!pr) return;
+    markVisited(pr);
+    render(pr);
   }
 
   for (const type of ["click", "auxclick", "contextmenu"]) {
     window.addEventListener(type, captureList, true);
   }
   window.addEventListener("keydown", onKey);
-  ui.retry.addEventListener("click", () => render(parsePr(location.pathname)));
+  window.addEventListener("storage", (event) => {
+    if (event.key === VISITED_KEY) visited = new Set(load(localStorage, VISITED_KEY));
+    if (event.key !== SETTINGS_KEY) return;
+    settings = { ...DEFAULTS, ...load(localStorage, SETTINGS_KEY) };
+    applySettings();
+  });
   setInterval(sync, 300);
   sync();
 })();
