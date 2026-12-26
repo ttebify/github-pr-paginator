@@ -1,0 +1,11 @@
+#!/bin/sh
+# Stops a commit whose message credits an AI tool. GitHub runs this too, in no-ai-attribution.yml.
+# "npm install" turns it on, through the "prepare" script in package.json.
+tools='claude|anthropic|openai|chatgpt|copilot|cursor|gpt|gemini|codex'
+pattern="^[[:space:]]*co-authored-by:.*($tools)|generated (with|by).*($tools|[^a-z]ai([^a-z]|\$))|^claude-session:|🤖"
+
+# "git commit -v" puts the diff below a ">8" line. That is not part of the message.
+if sed '/^# -* >8 -*$/,$d' "$1" | grep -qiE "$pattern"; then
+    echo "Remove the AI credit from the message. See AGENTS.md." >&2
+    exit 1
+fi
