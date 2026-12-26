@@ -14,6 +14,8 @@ npm run dev                       # opens Chrome with the extension, and reloads
 
 `npm run dev:firefox` does the same in Firefox.
 
+`npm install` also turns on a Git hook that refuses commit messages that credit AI tools. GitHub checks commits and pull requests for the same thing.
+
 ## Check your change
 
 ```sh
