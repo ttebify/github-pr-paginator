@@ -1,6 +1,6 @@
 {
   "name": "page-right",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Review GitHub pull requests one after another, and see which ones you've already seen.",
   "private": true,
   "type": "module",
