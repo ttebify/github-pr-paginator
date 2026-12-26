@@ -17,6 +17,7 @@
   },
   "scripts": {
     "postinstall": "wxt prepare",
+    "prepare": "git config core.hooksPath .githooks || exit 0",
     "dev": "wxt",
     "dev:firefox": "wxt -b firefox",
     "build": "wxt build",
