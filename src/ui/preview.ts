@@ -1,6 +1,6 @@
 // The panel that compares the pull requests on either side.
 import { fetchPreview, type Preview, parseHtml } from "../github";
-import { type ListItem, parsePr } from "../list";
+import { type ListItem, parsePr, position } from "../list";
 import { copyFormatting, h, icon, isOpen } from "./dom";
 import { type Actions, STATE_NAMES, type View } from "./view";
 
@@ -24,7 +24,7 @@ function drawBody({ data, failed }: Card): HTMLElement {
   return body;
 }
 
-function drawCard(card: Card, active: boolean, tab: string, visited: boolean): HTMLElement {
+function drawCard(card: Card, active: boolean, view: View, visited: boolean): HTMLElement {
   const { side, item, data } = card;
   const label = side === "prev" ? "Previous" : "Next";
   const props = { class: `card${active ? " active" : ""}` };
@@ -36,11 +36,12 @@ function drawCard(card: Card, active: boolean, tab: string, visited: boolean): H
   }
   const state = data?.state ?? item.state ?? "open";
   const { added, deleted } = data ?? {};
+  const page = position(view.snap, pr)?.at;
   return h(
     "section",
     props,
-    h("p", { class: "muted" }, `${label} · ${pr.repo}#${pr.number}`),
-    h("h3", {}, h("a", { href: item.path + tab }, item.title)),
+    h("p", { class: "where" }, h("b", {}, label), ` ${pr.repo}#${pr.number}`),
+    h("h3", {}, h("a", { href: item.path + view.pr.tab }, item.title)),
     h(
       "div",
       { class: "row" },
@@ -48,13 +49,14 @@ function drawCard(card: Card, active: boolean, tab: string, visited: boolean): H
       item.author && h("span", { class: "muted" }, `by ${item.author}`),
       added !== undefined && h("span", { class: "added" }, `+${added.toLocaleString()}`),
       deleted !== undefined && h("span", { class: "deleted" }, `−${deleted.toLocaleString()}`),
-      visited && h("span", { class: "muted row" }, icon("check"), "Seen"),
+      visited && h("span", { class: "seen-note" }, icon("tick"), "Seen"),
     ),
     data?.base &&
       data.head &&
       h("div", { class: "branches" }, h("code", {}, data.base), " ← ", h("code", {}, data.head)),
     data?.review && h("p", { class: "muted" }, data.review),
     drawBody(card),
+    page !== undefined && h("p", { class: "folio" }, String(page)),
   );
 }
 
@@ -99,7 +101,7 @@ export function createPreview({ actions, links, getView, isBlocked, place }: Pre
           drawCard(
             card,
             card.side === active,
-            view.pr.tab,
+            view,
             card.item !== null && actions.isVisited(card.item.path),
           ),
         ),

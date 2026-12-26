@@ -71,7 +71,7 @@ const PREVIEWS: Record<string, Preview> = {
 
 const page = (
   body: string,
-) => `<!doctype html><html lang="en"><meta charset="utf-8"><title>Demo</title><style>
+) => `<!doctype html><html lang="en" data-color-mode="light" data-light-theme="light" data-dark-theme="dark"><meta charset="utf-8"><title>Demo</title><style>
   body { margin: 0; font: 14px/20px -apple-system, "Segoe UI", sans-serif; color: #1f2328; background: #fff; }
   nav { display: flex; gap: 24px; padding: 14px 24px; background: #f6f8fa; border-bottom: 1px solid #d1d9e0; }
   nav b { box-shadow: 0 16px 0 -14px #59636e; }

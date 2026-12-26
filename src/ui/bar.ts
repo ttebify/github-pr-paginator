@@ -3,22 +3,41 @@ import { repoTabs } from "../github";
 import { type ListItem, parsePr, position } from "../list";
 import { h, icon, isOpen } from "./dom";
 import { createListPanel } from "./list-panel";
+import { applyLook, createHost } from "./look";
 import { createPreview } from "./preview";
 import { createSettingsPanel } from "./settings-panel";
-import css from "./styles.css?inline";
 import type { Actions, View } from "./view";
 
 const PANEL_MAX_HEIGHT = 560;
 const EDGE = 16; // Space kept between a panel and the side of the window.
 const GAP = 8; // Space between the bar and a panel.
-const TAB_BAR_HEIGHT = 28; // Matches the "top" position in styles.css.
+const TAB_BAR_HEIGHT = 28; // The small size in styles.css.
+const TAB_BAR_ROOM = 300; // About as wide as the small bar gets.
 
 export function createBar(actions: Actions) {
   let view: View | null = null; // Null until the list has loaded.
 
-  const prev = h("a", { id: "prev" }, icon("left"), "Prev");
-  const middle = h("button", { id: "middle", type: "button", popovertarget: "list" });
-  const next = h("a", { id: "next" }, "Next", icon("right"));
+  // The Keys look shows the key and hides the rest.
+  const prev = h(
+    "a",
+    { id: "prev", class: "end", role: "link", "aria-label": "Previous pull request, [ key" },
+    icon("left"),
+    h("span", {}, "Prev"),
+    h("span", { class: "key" }, "["),
+  );
+  const middle = h("button", {
+    id: "middle",
+    class: "middle",
+    type: "button",
+    popovertarget: "list",
+  });
+  const next = h(
+    "a",
+    { id: "next", class: "end", role: "link", "aria-label": "Next pull request, ] key" },
+    h("span", {}, "Next"),
+    icon("right"),
+    h("span", { class: "key" }, "]"),
+  );
   const retry = h("button", { id: "retry", type: "button", hidden: true }, "Retry");
   const cog = h(
     "button",
@@ -26,7 +45,7 @@ export function createBar(actions: Actions) {
       id: "cog",
       type: "button",
       popovertarget: "settings",
-      "aria-label": "PR Paginator settings",
+      "aria-label": "Page Right settings",
     },
     icon("gear"),
   );
@@ -56,13 +75,20 @@ export function createBar(actions: Actions) {
   const WIDTHS = new Map([
     [preview.panel, 760],
     [list, 420],
-    [settings, 320],
+    [settings, 340],
   ]);
+  const panels = [...WIDTHS.keys()];
 
-  const host = h("div", { id: "pr-paginator" });
-  host
-    .attachShadow({ mode: "open" })
-    .append(h("style", {}, css), bar, preview.panel, list, settings);
+  const host = createHost({ id: "page-right" }, bar, ...panels);
+
+  for (const panel of panels) {
+    panel.addEventListener("toggle", () => {
+      middle.classList.toggle("on", isOpen(list));
+      cog.classList.toggle("on", isOpen(settings));
+      // Keeps the Folio look unfolded.
+      bar.classList.toggle("open", panels.some(isOpen));
+    });
+  }
 
   // --- Placement -------------------------------------------------------------
 
@@ -83,6 +109,13 @@ export function createBar(actions: Actions) {
     });
   }
 
+  function placeOpenPanels() {
+    for (const panel of panels) if (isOpen(panel)) placePanel(panel);
+  }
+
+  // Changing the look or size resizes the bar while the settings are open.
+  new ResizeObserver(placeOpenPanels).observe(bar);
+
   // The bar sits over the empty end of GitHub's tab bar instead of inside it,
   // because React owns that element and may rebuild it at any time.
   function placeOverTabs(): boolean {
@@ -92,7 +125,9 @@ export function createBar(actions: Actions) {
     const edges = [...tabs.querySelectorAll<HTMLElement>("a, button")]
       .filter((el) => el.offsetWidth)
       .map((el) => el.getBoundingClientRect().right);
-    if (box.right - Math.max(0, ...edges) < (bar.offsetWidth || 300) + 40) return false;
+    // At least TAB_BAR_ROOM, or the Folio look would fit only while folded.
+    const room = Math.max(bar.offsetWidth, TAB_BAR_ROOM) + 40;
+    if (box.right - Math.max(0, ...edges) < room) return false;
     const top = box.top + scrollY + (box.height - TAB_BAR_HEIGHT) / 2;
     const right = document.documentElement.clientWidth - box.right + EDGE;
     host.style.setProperty("--top", `${top}px`);
@@ -103,12 +138,14 @@ export function createBar(actions: Actions) {
   // Called often: GitHub may rebuild or resize the page at any time.
   function attach() {
     if (!host.isConnected) document.documentElement.append(host);
-    let where = actions.getSettings().position;
+    const settings = actions.getSettings();
+    let where = settings.position;
     if (where === "top" && !placeOverTabs()) where = "bottom-center";
+    applyLook(host, where === "top" ? { ...settings, size: "small" } : settings);
     if (host.getAttribute("position") === where) return;
     host.setAttribute("position", where);
     preview.close();
-    for (const panel of [list, settings]) if (isOpen(panel)) placePanel(panel);
+    placeOpenPanels();
   }
 
   function detach() {
@@ -122,10 +159,12 @@ export function createBar(actions: Actions) {
     const pr = item && parsePr(item.path);
     if (!pr) {
       link.removeAttribute("href");
+      link.setAttribute("aria-disabled", "true");
       link.title = title;
       return;
     }
     link.setAttribute("href", item.path + (view?.pr.tab ?? ""));
+    link.removeAttribute("aria-disabled");
     // With previews on, a tooltip would only cover the same information.
     if (actions.getSettings().previews) link.removeAttribute("title");
     else link.title = `${item.title}\n${pr.repo}#${pr.number}  (press ${key})`;
@@ -149,11 +188,12 @@ export function createBar(actions: Actions) {
     setLink(next, result.next, "]", "End of the list");
     const name = !snap.byNumber ? "Your list" : snap.closed ? "All PRs" : "Open PRs";
     const place = position(snap, pr);
-    middle.replaceChildren(
-      name,
-      place ? h("span", { class: "muted" }, `${place.at} of ${place.of}`) : "",
-      icon("down"),
-    );
+    const here = place && [
+      h("span", { class: "name" }, name),
+      h("span", { class: "place" }, h("mark", {}, String(place.at)), ` of ${place.of}`),
+    ];
+    // Some looks hide the name, so without a place it isn't marked as one.
+    middle.replaceChildren(...(here ?? [name]), icon("down", "down"));
     middle.title = "See the list Prev and Next follow";
   }
 

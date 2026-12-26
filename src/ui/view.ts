@@ -10,7 +10,7 @@ export interface View extends Neighbors {
 /** What the page script provides to the interface. */
 export interface Actions {
   getSettings(): Settings;
-  onSetting<K extends keyof Settings>(name: K, value: Settings[K]): void;
+  onSettings(changes: Partial<Settings>): void;
   isVisited(path: string): boolean;
   onClearVisited(): void;
   onRetry(): void;

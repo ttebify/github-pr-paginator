@@ -1,34 +1,131 @@
-/* Loaded into the extension's shadow root, so none of this reaches GitHub's page
+/* Loaded into the extension's shadow roots, so none of this reaches GitHub's page
    and GitHub's own rules don't reach in. Custom properties do reach in, which is
    how the bar follows GitHub's theme. Each has a light fallback in case GitHub
-   renames it. */
+   renames it.
+
+   The look, highlighter, size, corners and theme are data attributes on the host,
+   set in look.ts. */
 
 :host {
+  /* The brand's own colors. The highlighter always sits behind ink. */
+  --mark-yellow: #ffe53d;
+  --mark-orange: #ffbb6c;
+  --mark-pink: #ffa1c8;
+  --mark-green: #b5ec79;
+  --mark-blue: #94d8fc;
+  --ink: #15172a;
+
   --text: var(--fgColor-default, #1f2328);
   --text-muted: var(--fgColor-muted, #59636e);
   --text-disabled: var(--fgColor-disabled, #818b98);
-  --accent: var(--fgColor-accent, #0969da);
-  --accent-bg: var(--bgColor-accent-muted, #ddf4ff);
-  --border: var(--borderColor-default, #d1d9e0);
+  --link: var(--fgColor-accent, #0969da);
+  --link-bg: var(--bgColor-accent-muted, #ddf4ff);
   --surface: var(--overlay-bgColor, #fff);
   --surface-muted: var(--bgColor-muted, #f6f8fa);
   --surface-tabs: var(--button-default-bgColor-rest, #f6f8fa);
-  --highlight: var(--bgColor-neutral-muted, #818b981f);
-  --focus: var(--focus-outlineColor, #0969da);
-  --shadow-bar: var(--shadow-floating-small, 0 4px 12px rgb(0 0 0 / 0.2));
-  --shadow-panel: var(--shadow-floating-large, 0 12px 32px rgb(0 0 0 / 0.25));
+  --ui-hover: var(--bgColor-neutral-muted, #818b981f);
+  --ui-border: var(--borderColor-default, #d1d9e0);
+  --ui-focus: var(--focus-outlineColor, #0969da);
+  --ui-key-edge: #8a94a0;
 
-  --open: var(--fgColor-open, #1a7f37);
-  --merged: var(--fgColor-done, #8250df);
-  --closed: var(--fgColor-closed, #d1242f);
-  --open-bg: var(--bgColor-open-emphasis, #1f883d);
-  --draft-bg: var(--bgColor-draft-emphasis, #59636e);
-  --merged-bg: var(--bgColor-done-emphasis, #8250df);
-  --closed-bg: var(--bgColor-closed-emphasis, #cf222e);
-  --added: var(--fgColor-success, #1a7f37);
-  --deleted: var(--fgColor-danger, #d1242f);
+  --state-open: var(--fgColor-open, #1a7f37);
+  --state-merged: var(--fgColor-done, #8250df);
+  --state-closed: var(--fgColor-closed, #d1242f);
+  --state-open-bg: var(--bgColor-open-emphasis, #1f883d);
+  --state-draft-bg: var(--bgColor-draft-emphasis, #59636e);
+  --state-merged-bg: var(--bgColor-done-emphasis, #8250df);
+  --state-closed-bg: var(--bgColor-closed-emphasis, #cf222e);
+  --state-text: var(--fgColor-onEmphasis, #fff);
+  --diff-added: var(--fgColor-success, #1a7f37);
+  --diff-deleted: var(--fgColor-danger, #d1242f);
+
+  --shadow-bar: 0 1px 2px #01040914, 0 6px 18px #01040929;
+  --shadow-panel: 0 2px 6px #01040914, 0 18px 44px #0104093d;
+
+  --font-interface: var(
+    --fontStack-sansSerif,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    "Noto Sans",
+    Helvetica,
+    Arial,
+    sans-serif
+  );
+  --font-code: var(--fontStack-monospace, ui-monospace, SFMono-Regular, Menlo, monospace);
+  --font-display: Besley, Rockwell, Georgia, serif;
+
+  --mark: var(--mark-yellow);
+  --here-amount: 30%;
+  --bar-h: 34px;
+  --bar-pad: 11px;
+  --bar-r: 8px;
+  --panel-r: 12px;
+  --row-r: 6px;
+  --num-font: var(--font-interface);
+  --num-size: 1em;
+  --num-weight: 650;
+  --title-font: var(--font-interface);
+  --title-size: 14px;
+  --title-weight: 600;
 
   display: block;
+  color: var(--text);
+  font: 400 12px / 18px var(--font-interface);
+  text-align: left;
+  color-scheme: light;
+}
+
+:host([data-theme="dark"]) {
+  --here-amount: 17%;
+  --ui-key-edge: #666e79;
+  color-scheme: dark;
+}
+
+:host([data-theme="dimmed"]) {
+  --here-amount: 12%;
+  --ui-key-edge: #7d8794;
+  color-scheme: dark;
+}
+
+/* --- Highlighter, size and corners ---------------------------------------- */
+
+:host([data-marker="orange"]) {
+  --mark: var(--mark-orange);
+}
+
+:host([data-marker="pink"]) {
+  --mark: var(--mark-pink);
+}
+
+:host([data-marker="green"]) {
+  --mark: var(--mark-green);
+}
+
+:host([data-marker="blue"]) {
+  --mark: var(--mark-blue);
+}
+
+:host([data-size="small"]) {
+  --bar-h: 28px;
+  --bar-pad: 9px;
+}
+
+:host([data-size="large"]) {
+  --bar-h: 42px;
+  --bar-pad: 15px;
+}
+
+:host([data-corners="square"]) {
+  --bar-r: 2px;
+  --panel-r: 4px;
+  --row-r: 2px;
+}
+
+:host([data-corners="round"]) {
+  --bar-r: 99px;
+  --panel-r: 18px;
+  --row-r: 10px;
 }
 
 /* --- Shared --------------------------------------------------------------- */
@@ -37,45 +134,15 @@
   box-sizing: border-box;
 }
 
-.bar,
-[popover] {
-  font:
-    400 12px / 18px -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    "Noto Sans",
-    Helvetica,
-    Arial,
-    sans-serif;
-  color: var(--text);
-  border: 1px solid var(--border);
-}
-
-[popover] {
-  position: fixed;
-  margin: 0;
-  padding: 0;
-  overflow: auto;
-  border-radius: 12px;
-  background: var(--surface);
-  box-shadow: var(--shadow-panel);
-}
-
 h2,
 h3,
 p {
   margin: 0;
-  font-size: inherit;
+  font: inherit;
 }
 
-header {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--border);
-}
-
-header h2 {
-  font-size: 14px;
-  line-height: 20px;
+h2 {
+  font: var(--title-weight) var(--title-size) / 20px var(--title-font);
 }
 
 a {
@@ -84,11 +151,7 @@ a {
 }
 
 code {
-  font:
-    11px / 1.5 ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    monospace;
+  font: 400 11px / 16px var(--font-code);
 }
 
 svg {
@@ -104,26 +167,53 @@ svg {
 }
 
 .link {
-  color: var(--accent);
+  all: unset;
+  color: var(--link);
+  cursor: pointer;
 }
 
 .link:hover {
   text-decoration: underline;
 }
 
+/* The highlighter stroke. It means "you are here", and nothing else. */
+mark {
+  display: inline-block;
+  min-width: 21px;
+  padding: 0 7px;
+  color: var(--ink);
+  font-family: var(--num-font);
+  font-size: var(--num-size);
+  font-weight: var(--num-weight);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  background: var(--mark);
+  clip-path: polygon(3px 0, 100% 0, calc(100% - 3px) 100%, 0 100%);
+}
+
 /* --- Bar ------------------------------------------------------------------ */
 
 .bar {
-  position: fixed;
-  z-index: 90;
-  display: flex;
-  height: 34px;
+  position: relative;
+  display: inline-flex;
+  height: var(--bar-h);
   overflow: hidden;
   font-weight: 500;
   white-space: nowrap;
-  border-radius: 8px;
   background: var(--surface);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--bar-r);
   box-shadow: var(--shadow-bar);
+}
+
+:host([data-size="large"]) .bar {
+  font-size: 14px;
+  line-height: 22px;
+}
+
+:host([position]) .bar {
+  position: fixed;
+  z-index: 90;
 }
 
 :host([position="bottom-left"]) .bar {
@@ -148,29 +238,34 @@ svg {
   top: var(--top);
   right: var(--right);
   z-index: 30;
-  height: 28px;
-  border-radius: 6px;
   background: var(--surface-tabs);
+  border-radius: 6px;
   box-shadow: none;
 }
 
 .bar > * {
   all: unset;
   box-sizing: border-box;
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 0 10px;
+  gap: 5px;
+  padding: 0 var(--bar-pad);
   cursor: pointer;
 }
 
+.bar > [hidden] {
+  display: none;
+}
+
 .bar > * + * {
-  border-left: 1px solid var(--border);
+  border-left: 1px solid var(--ui-border);
 }
 
 .bar > [href]:hover,
-.bar > button:hover {
-  background: var(--highlight);
+.bar > button:hover,
+.bar > .on {
+  background: var(--ui-hover);
 }
 
 .bar > a:not([href]) {
@@ -178,11 +273,166 @@ svg {
   cursor: default;
 }
 
-.bar > [hidden] {
+:host([data-corners="round"]) .bar > :first-child {
+  padding-left: calc(var(--bar-pad) + 3px);
+}
+
+:host([data-corners="round"]) .bar > :last-child {
+  padding-right: calc(var(--bar-pad) + 3px);
+}
+
+.bar .middle {
+  gap: 6px;
+}
+
+.bar .key {
   display: none;
 }
 
-/* --- Preview -------------------------------------------------------------- */
+.place {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar .down {
+  margin: 0 -4px 0 -3px;
+  color: var(--text-muted);
+}
+
+#retry {
+  color: var(--link);
+}
+
+/* --- Panels --------------------------------------------------------------- */
+
+[popover] {
+  position: fixed;
+  margin: 0;
+  padding: 0;
+  overflow: hidden auto;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--panel-r);
+  box-shadow: var(--shadow-panel);
+}
+
+header {
+  display: grid;
+  gap: 2px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--ui-border);
+}
+
+/* --- List: a contents page ------------------------------------------------ */
+
+#list:popover-open {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.query {
+  justify-self: start;
+  margin: 4px 0 2px;
+  padding: 1px 6px;
+  overflow-wrap: anywhere;
+  background: var(--ui-hover);
+  border-radius: 4px;
+}
+
+.items {
+  position: relative;
+  padding: 8px;
+  overflow: auto;
+}
+
+.items a {
+  display: grid;
+  grid-template-columns: 14px 16px 1fr;
+  gap: 0 8px;
+  padding: 6px 8px 6px 6px;
+  border-radius: var(--row-r);
+}
+
+.items a:hover {
+  background: var(--ui-hover);
+}
+
+.items a[aria-current] {
+  background: color-mix(in srgb, var(--mark) var(--here-amount), transparent);
+}
+
+.tick {
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  color: var(--text-muted);
+}
+
+.state-icon {
+  margin-top: 1px;
+}
+
+.state-icon.open {
+  color: var(--state-open);
+}
+
+.state-icon.draft {
+  color: var(--text-muted);
+}
+
+.state-icon.merged {
+  color: var(--state-merged);
+}
+
+.state-icon.closed {
+  color: var(--state-closed);
+}
+
+.line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.title {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.seen .title {
+  color: var(--text-muted);
+}
+
+.lead {
+  flex: 1;
+}
+
+.page,
+.folio {
+  color: var(--text-muted);
+  font-family: var(--num-font);
+  font-size: var(--num-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.meta {
+  grid-column: 3;
+  color: var(--text-muted);
+}
+
+[aria-current] .title {
+  font-weight: 600;
+}
+
+[aria-current] .meta {
+  color: var(--text);
+}
+
+/* --- Preview: two facing pages -------------------------------------------- */
 
 #preview:popover-open {
   display: grid;
@@ -194,11 +444,11 @@ svg {
   flex-direction: column;
   gap: 8px;
   min-width: 0;
-  padding: 16px;
+  padding: 14px 16px 10px;
 }
 
 .card + .card {
-  border-left: 1px solid var(--border);
+  border-left: 1px solid var(--ui-border);
 }
 
 .card.active {
@@ -207,12 +457,31 @@ svg {
 
 .card h3 {
   font-size: 14px;
+  font-weight: 600;
   line-height: 20px;
   overflow-wrap: anywhere;
 }
 
-.card a:hover {
-  color: var(--accent);
+.card h3 a:hover {
+  color: var(--link);
+}
+
+.where {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+
+.where b {
+  font-weight: 600;
+}
+
+.active .where b {
+  padding: 0 7px;
+  color: var(--ink);
+  background: var(--mark);
+  clip-path: polygon(3px 0, 100% 0, calc(100% - 3px) 100%, 0 100%);
 }
 
 .row {
@@ -227,10 +496,10 @@ svg {
 }
 
 .branches code {
-  padding: 2px 5px;
+  padding: 2px 6px;
+  color: var(--link);
+  background: var(--link-bg);
   border-radius: 6px;
-  color: var(--accent);
-  background: var(--accent-bg);
 }
 
 .state {
@@ -238,9 +507,9 @@ svg {
   align-items: center;
   gap: 4px;
   padding: 1px 8px 1px 6px;
-  border-radius: 99px;
+  color: var(--state-text);
   font-weight: 500;
-  color: #fff;
+  border-radius: 99px;
 }
 
 .state svg {
@@ -249,37 +518,54 @@ svg {
 }
 
 .state.open {
-  background: var(--open-bg);
+  background: var(--state-open-bg);
 }
 
 .state.draft {
-  background: var(--draft-bg);
+  background: var(--state-draft-bg);
 }
 
 .state.merged {
-  background: var(--merged-bg);
+  background: var(--state-merged-bg);
 }
 
 .state.closed {
-  background: var(--closed-bg);
+  background: var(--state-closed-bg);
+}
+
+.added,
+.deleted {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .added {
-  color: var(--added);
-  font-weight: 600;
+  color: var(--diff-added);
 }
 
 .deleted {
-  color: var(--deleted);
-  font-weight: 600;
+  color: var(--diff-deleted);
 }
 
+.seen-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+}
+
+.seen-note svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* The fade shows that a long description goes on. */
 .body {
-  position: relative;
-  max-height: 220px;
+  flex: 1;
+  max-height: 200px;
   overflow: hidden;
   overflow-wrap: anywhere;
-  mask-image: linear-gradient(#000 180px, transparent 220px);
+  mask-image: linear-gradient(#000 164px, transparent 200px);
 }
 
 .body > * {
@@ -292,7 +578,7 @@ svg {
 
 .body ul,
 .body ol {
-  padding-left: 20px;
+  padding-left: 18px;
 }
 
 .body pre {
@@ -301,8 +587,8 @@ svg {
 
 .body code {
   padding: 1px 4px;
+  background: var(--ui-hover);
   border-radius: 4px;
-  background: var(--highlight);
 }
 
 .body pre code {
@@ -310,114 +596,575 @@ svg {
   background: none;
 }
 
-/* --- List ----------------------------------------------------------------- */
-
-#list:popover-open {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.items {
-  position: relative;
-  padding: 8px;
-  overflow: auto;
-}
-
-.items a {
-  display: grid;
-  grid-template-columns: 16px 1fr 16px;
-  gap: 2px 8px;
-  padding: 6px 8px;
-  border-radius: 6px;
-}
-
-.items a:hover {
-  background: var(--highlight);
-}
-
-.items a[aria-current] {
-  background: var(--accent-bg);
-}
-
-.items .title {
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-
-.items .meta {
-  grid-column: 2;
-}
-
-.icon.open {
-  color: var(--open);
-}
-
-.icon.draft {
-  color: var(--text-muted);
-}
-
-.icon.merged {
-  color: var(--merged);
-}
-
-.icon.closed {
-  color: var(--closed);
+/* On the outer corners, as in a book. */
+.card + .card .folio {
+  align-self: flex-end;
 }
 
 /* --- Settings ------------------------------------------------------------- */
 
-#settings:popover-open {
+#settings header {
+  padding-bottom: 0;
+}
+
+.tabs {
+  display: flex;
+  gap: 16px;
+  margin-top: 6px;
+}
+
+.tab {
+  all: unset;
+  padding: 5px 0 8px;
+  color: var(--text-muted);
+  font-weight: 500;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+
+.tab:hover,
+.tab[aria-selected="true"] {
+  color: var(--text);
+}
+
+.tab[aria-selected="true"] {
+  border-bottom-color: currentColor;
+}
+
+.sheet {
   display: grid;
+  gap: 14px;
+  padding: 14px 16px 16px;
+}
+
+.sheet[hidden] {
+  display: none;
 }
 
 fieldset {
-  display: grid;
-  gap: 8px;
+  min-width: 0;
   margin: 0;
-  padding: 12px 16px;
+  padding: 0;
   border: 0;
-}
-
-fieldset + fieldset {
-  border-top: 1px solid var(--border);
 }
 
 legend {
   float: left;
+  width: 100%;
+  margin-bottom: 6px;
   padding: 0;
   font-weight: 600;
 }
 
-label {
+legend + * {
+  clear: both;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+/* A real radio button covers each choice, so keys and screen readers just work. */
+.choice {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+
+.choice input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.looks,
+.places {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.places {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.thumb {
+  display: grid;
+  place-items: center;
+  height: 46px;
+  background: var(--surface-muted);
+  border: 1px solid var(--ui-border);
+  border-radius: 6px;
+}
+
+.caption {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.choice input:checked ~ .caption {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.choice:hover :is(.thumb, .place-page) {
+  border-color: var(--text-muted);
+}
+
+.choice input:checked + :is(.thumb, .place-page) {
+  border-color: var(--text);
+  box-shadow: 0 0 0 1px var(--text);
+}
+
+/* The bar drawn where it would sit on a page. */
+.place-page {
+  position: relative;
+  display: block;
+  height: 40px;
+  overflow: hidden;
+  background: var(--surface-muted);
+  border: 1px solid var(--ui-border);
+  border-radius: 4px;
+}
+
+.place-page::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--ui-border);
+}
+
+.place-page i {
+  position: absolute;
+  bottom: 5px;
+  left: calc(50% - 11px);
+  width: 22px;
+  height: 6px;
+  background: var(--text-muted);
+}
+
+.place-page.bottom-left i {
+  left: 5px;
+}
+
+.place-page.bottom-right i {
+  right: 5px;
+  left: auto;
+}
+
+.place-page.top i {
+  top: 2px;
+  right: 4px;
+  left: auto;
+  height: 5px;
+}
+
+.choice input:checked + .place-page i {
+  background: var(--mark);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+.note {
+  margin-top: 6px;
+  color: var(--text-muted);
+}
+
+.markers {
+  display: flex;
+  gap: 6px;
+}
+
+.markers .choice,
+.segments .choice {
+  flex: 1;
+}
+
+.stroke {
+  display: block;
+  height: 24px;
+  background: var(--mark-yellow);
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+}
+
+.stroke.orange {
+  background: var(--mark-orange);
+}
+
+.stroke.pink {
+  background: var(--mark-pink);
+}
+
+.stroke.green {
+  background: var(--mark-green);
+}
+
+.stroke.blue {
+  background: var(--mark-blue);
+}
+
+.stroke svg {
+  width: 100%;
+  padding-top: 4px;
+  height: 20px;
+  color: var(--ink);
+  opacity: 0;
+}
+
+.choice input:checked + .stroke svg {
+  opacity: 1;
+}
+
+.segments {
+  display: flex;
+  border: 1px solid var(--ui-border);
+  border-radius: 6px;
+}
+
+.segments .choice + .choice {
+  border-left: 1px solid var(--ui-border);
+}
+
+.cell {
+  display: grid;
+  place-items: center;
+  height: 28px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.choice:hover .cell {
+  color: var(--text);
+}
+
+.choice input:checked + .cell {
+  color: var(--text);
+  font-weight: 600;
+  background: var(--ui-hover);
+}
+
+.corner {
+  width: 14px;
+  height: 14px;
+  border: solid currentColor;
+  border-width: 2px 0 0 2px;
+}
+
+.corner.soft {
+  border-top-left-radius: 5px;
+}
+
+.corner.round {
+  border-top-left-radius: 14px;
+}
+
+.check {
   display: grid;
   grid-template-columns: 16px 1fr;
   gap: 0 8px;
   cursor: pointer;
 }
 
-label input {
+.check input {
+  width: 14px;
+  height: 14px;
   margin: 2px 0 0;
-  accent-color: var(--accent);
+  accent-color: var(--link);
 }
 
-label .muted {
+.check .muted {
   grid-column: 2;
 }
 
-.clear {
-  all: unset;
-  justify-self: start;
-  color: var(--accent);
-  cursor: pointer;
+.foot {
+  margin: 0 -16px -16px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--ui-border);
+}
+
+/* --- Look: Paper and Ink -------------------------------------------------- */
+
+/* These don't follow GitHub's theme, so they need every color. Paper has the values
+   of GitHub's light theme for states and links, and Ink those of the dark one. */
+
+:host([data-look="paper"]),
+:host([data-look="ink"]) {
+  --num-font: var(--font-display);
+  --num-size: 1.18em;
+  --num-weight: 700;
+  --title-font: var(--font-display);
+  --title-size: 16px;
+  --title-weight: 700;
+}
+
+:host([data-look="paper"]) {
+  --paper-edge: #a9aec4;
+  --text: var(--ink);
+  --text-muted: #5a6078;
+  --text-disabled: #818b98;
+  --link: #0969da;
+  --link-bg: #ddf4ff;
+  --surface: #fff;
+  --surface-muted: #f1f2f6;
+  --surface-tabs: #fff;
+  --ui-hover: #818b981f;
+  --ui-border: #d9dce7;
+  --ui-focus: #0969da;
+  --state-open: #1a7f37;
+  --state-merged: #8250df;
+  --state-closed: #d1242f;
+  --state-open-bg: #1f883d;
+  --state-draft-bg: #59636e;
+  --state-merged-bg: #8250df;
+  --state-closed-bg: #cf222e;
+  --state-text: #fff;
+  --diff-added: #1a7f37;
+  --diff-deleted: #d1242f;
+}
+
+/* Two more sheets underneath. */
+:host([data-look="paper"]) .bar {
+  border-color: var(--paper-edge);
+  box-shadow:
+    3px 3px 0 -1px #fff,
+    3px 3px 0 0 var(--paper-edge),
+    6px 6px 0 -1px #fff,
+    6px 6px 0 0 var(--paper-edge),
+    0 12px 26px 2px #15172a33;
+}
+
+:host([data-look="paper"]) [popover] {
+  border-color: var(--paper-edge);
+}
+
+/* Dotted leaders between a title and its page number. */
+:host([data-look="paper"]) .lead {
+  align-self: flex-end;
+  min-width: 12px;
+  height: 2px;
+  margin-bottom: 5px;
+  background:
+    radial-gradient(circle, var(--paper-edge) 0.8px, transparent 1px) 0 50% / 6px 2px repeat-x;
+}
+
+:host([data-look="ink"]) {
+  --text: #fff;
+  --text-muted: #a8adc4;
+  --text-disabled: #656c76;
+  --link: #4493f8;
+  --link-bg: #388bfd1a;
+  --surface: var(--ink);
+  --surface-muted: #1d2034;
+  --surface-tabs: var(--ink);
+  --ui-hover: #656c7633;
+  --ui-border: #3a3e5c;
+  --ui-focus: #1f6feb;
+  --state-open: #3fb950;
+  --state-merged: #ab7df8;
+  --state-closed: #f85149;
+  --state-open-bg: #238636;
+  --state-draft-bg: #656c76;
+  --state-merged-bg: #8957e5;
+  --state-closed-bg: #da3633;
+  --state-text: #fff;
+  --diff-added: #3fb950;
+  --diff-deleted: #f85149;
+}
+
+/* --- Look: Marker --------------------------------------------------------- */
+
+:host([data-look="marker"]) .bar {
+  overflow: visible;
+  color: var(--ink);
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 3px 5px #15172a3d);
+}
+
+:host([data-look="marker"]) .bar::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  background: var(--mark);
+  border-radius: var(--bar-r);
+}
+
+:host([data-look="marker"][data-corners="square"]) .bar::before {
+  inset: -1px -7px;
+  border-radius: 0;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+
+:host([data-look="marker"]) .bar > * + * {
+  border-left-color: #15172a33;
+}
+
+:host([data-look="marker"]) .bar > :is([href]:hover, button:hover, .on) {
+  background: #15172a1a;
+}
+
+:host([data-look="marker"]) .bar > a:not([href]) {
+  color: #15172a80;
+}
+
+:host([data-look="marker"]) .bar .down {
+  color: inherit;
+}
+
+:host([data-look="marker"]) .bar mark {
+  color: var(--mark);
+  background: var(--ink);
+}
+
+:host([data-look="marker"]) #retry {
+  color: inherit;
+  text-decoration: underline;
+}
+
+/* --- Look: Keys ----------------------------------------------------------- */
+
+:host([data-look="keys"]) .bar {
+  gap: 6px;
+  overflow: visible;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+:host([data-look="keys"]) .bar > * {
+  justify-content: center;
+  min-width: var(--bar-h);
+  background: var(--surface);
+  border: 1px solid var(--ui-key-edge);
+  border-bottom-width: 4px;
+  border-radius: min(var(--bar-r), 12px);
+  box-shadow: 0 4px 10px #15172a29;
+}
+
+:host([data-look="keys"]) .bar > :is([href]:hover, button:hover, .on) {
+  background: linear-gradient(var(--ui-hover), var(--ui-hover)) var(--surface);
+}
+
+:host([data-look="keys"]) .bar > :is([href], button):active {
+  border-bottom-width: 1px;
+  translate: 0 3px;
+}
+
+:host([data-look="keys"]) .bar > :is(.end, #cog) {
+  padding: 0;
+}
+
+:host([data-look="keys"]) .end > :not(.key),
+:host([data-look="keys"]) .bar .name {
+  display: none;
+}
+
+:host([data-look="keys"]) .bar .key {
+  display: block;
+  font: 600 15px / 1 var(--font-code);
+}
+
+/* --- Look: Folio ---------------------------------------------------------- */
+
+:host([data-look="folio"]) .bar :is(.name, .down) {
+  display: none;
+}
+
+:host([data-look="folio"]) .bar > * {
+  transition:
+    max-width 160ms ease,
+    padding 160ms ease,
+    opacity 120ms ease;
+}
+
+:host([data-look="folio"]) .bar > :not(.middle) {
+  max-width: 90px;
+  overflow: hidden;
+}
+
+/* Without a pointer that can hover, the whole bar stays open. */
+@media (hover: hover) {
+  :host([data-look="folio"]) .bar:not(.open, :hover, :focus-within) > * {
+    border-left-width: 0;
+  }
+
+  :host([data-look="folio"]) .bar:not(.open, :hover, :focus-within) > :not(.middle) {
+    max-width: 0;
+    padding: 0;
+    opacity: 0;
+  }
+}
+
+/* --- The bars in the look picker ------------------------------------------ */
+
+:host([mini]) {
+  display: grid;
+}
+
+:host([mini]) .bar {
+  height: 24px;
+  pointer-events: none;
+}
+
+:host([mini]) .bar > * {
+  padding: 0 5px;
+}
+
+:host([mini]) svg {
+  width: 12px;
+  height: 12px;
+}
+
+:host([mini]) mark {
+  min-width: 17px;
+  padding: 0 5px;
+  line-height: 16px;
+}
+
+:host([mini][data-look="keys"]) .bar {
+  gap: 3px;
+}
+
+:host([mini][data-look="keys"]) .bar > * {
+  min-width: 21px;
+}
+
+:host([mini][data-look="keys"]) .bar .key {
+  font-size: 11px;
 }
 
 /* --- Overrides ------------------------------------------------------------ */
 
 /* Last, so it also wins over the `all: unset` rules above. */
-:focus-visible {
-  outline: 2px solid var(--focus);
+:focus-visible,
+.choice input:focus-visible + * {
+  outline: 2px solid var(--ui-focus);
   outline-offset: -2px;
+}
+
+.choice input:focus-visible + :is(.thumb, .place-page) {
+  outline-offset: 2px;
+}
+
+.choice input:focus-visible + .stroke {
+  outline-color: var(--ink);
+}
+
+:host([data-look="ink"]) :focus-visible,
+:host([data-look="ink"]) .choice input:focus-visible + :not(.stroke),
+:host([data-look="marker"]) .bar :focus-visible {
+  outline-color: currentColor;
 }
 
 @media (max-width: 600px) {
@@ -426,8 +1173,14 @@ label .muted {
   }
 
   .card + .card {
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--ui-border);
     border-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host([data-look="folio"]) .bar > * {
+    transition: none;
   }
 }
 

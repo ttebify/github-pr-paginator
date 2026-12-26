@@ -167,15 +167,19 @@ export async function neighbors(
   return { prev, next };
 }
 
+/** The page number of an item: 1 for the first in the list, loaded or not. */
+export const pageNumber = (snap: Snapshot, index: number) =>
+  (snap.first - 1) * PAGE_SIZE + index + 1;
+
 /** Where `pr` is in the list: { at: 4, of: "25+" }, or null if it is not in it. */
 export function position(snap: Snapshot, pr: PullRequest): { at: number; of: string } | null {
   const i = indexOf(snap, pr.path);
   if (i < 0) return null;
-  const before = (snap.first - 1) * PAGE_SIZE;
-  const loaded = before + snap.items.length;
-  if (snap.total) return { at: before + i + 1, of: String(Math.max(snap.total, loaded)) };
+  const at = pageNumber(snap, i);
+  const loaded = pageNumber(snap, snap.items.length - 1);
+  if (snap.total) return { at, of: String(Math.max(snap.total, loaded)) };
   const complete = snap.end || snap.items.length % PAGE_SIZE > 0;
-  return { at: before + i + 1, of: complete ? String(loaded) : `${loaded}+` };
+  return { at, of: complete ? String(loaded) : `${loaded}+` };
 }
 
 /** Finds the page of the repo's PRs (newest first) where `pr` belongs. */
