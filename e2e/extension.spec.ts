@@ -18,8 +18,15 @@ async function openByLink(page: Page, path: string) {
   await expect(middle(page)).toContainText("PRs");
 }
 
-async function setOption(page: Page, label: string) {
+async function setLook(page: Page, ...labels: string[]) {
   await page.locator("#cog").click();
+  for (const name of labels) await page.getByRole("radio", { name, exact: true }).click();
+  await page.keyboard.press("Escape");
+}
+
+async function setBehavior(page: Page, label: string) {
+  await page.locator("#cog").click();
+  await page.getByRole("tab", { name: "Behavior" }).click();
   await page.getByLabel(label).click();
   await page.keyboard.press("Escape");
 }
@@ -81,7 +88,7 @@ test.describe("moving between pull requests", () => {
     await page.evaluate((path) => history.pushState({}, "", path), pull(391));
     await expect(middle(page)).toHaveText("Your list7 of 12");
     await page.evaluate((path) => history.pushState({}, "", path), `${REPO}/issues`);
-    await expect(page.locator("#pr-paginator")).toHaveCount(0);
+    await expect(page.locator("#page-right")).toHaveCount(0);
     await page.evaluate((path) => history.pushState({}, "", path), pull(396));
     await expect(middle(page)).toHaveText("Your list6 of 12");
   });
@@ -131,9 +138,10 @@ test.describe("previews", () => {
     await next(page).hover();
     const cards = page.locator("#preview .card");
     await expect(cards).toHaveCount(2);
-    await expect(cards.nth(0)).toContainText("Previous · tidewater/harbor-app#401");
+    await expect(cards.nth(0)).toContainText("Previous tidewater/harbor-app#401");
     await expect(cards.nth(0).locator("li")).toHaveCount(2);
     await expect(cards.nth(1)).toHaveClass("card active");
+    await expect(cards.locator(".folio")).toHaveText(["4", "6"]);
     for (const text of [
       "Open",
       "by lena-m",
@@ -173,6 +181,8 @@ test.describe("list panel", () => {
     await expect(items).toHaveCount(12);
     await expect(page.locator("#list header")).toContainText("is:open review-requested:@me");
     await expect(page.locator("#list [aria-current]")).toContainText("#398 by priya-n");
+    await expect(page.locator("#list mark")).toHaveText("5");
+    await expect(items.nth(11).locator(".page")).toHaveText("12");
     await expect(items.nth(2).getByTitle("Draft")).toBeVisible();
     await expect(page.getByTitle("Seen")).toHaveCount(1);
     await expect(items.nth(1).getByTitle("Seen")).toBeVisible();
@@ -195,6 +205,7 @@ test.describe("list panel", () => {
     await page.keyboard.press("Escape");
 
     await page.locator("#cog").click();
+    await page.getByRole("tab", { name: "Behavior" }).click();
     await page.getByRole("button", { name: "Clear seen marks" }).click();
     await page.keyboard.press("Escape");
     await middle(page).click();
@@ -208,18 +219,18 @@ test.describe("settings", () => {
     await page.setViewportSize({ width: 1200, height: 800 });
     await openFromList(page);
     const box = async () => {
-      const found = await page.locator(".bar").boundingBox();
+      const found = await page.locator("nav.bar").boundingBox();
       if (!found) throw new Error("The bar isn't visible");
       return found;
     };
     const center = await box();
     expect(center.x + center.width / 2).toBeCloseTo(600, 0);
-    await setOption(page, "Bottom left");
+    await setLook(page, "Left");
     expect((await box()).x).toBe(16);
-    await setOption(page, "Bottom right");
+    await setLook(page, "Right");
     const right = await box();
     expect(right.x + right.width).toBe(1200 - 16);
-    await setOption(page, "In GitHub's tab bar");
+    await setLook(page, "Tab bar");
     expect((await box()).y).toBeLessThan(60);
 
     await page.reload();
@@ -227,13 +238,13 @@ test.describe("settings", () => {
     expect((await box()).y).toBeLessThan(60);
     // Too narrow for the tab bar, so it falls back to the bottom.
     await page.setViewportSize({ width: 400, height: 800 });
-    await expect(page.locator("#pr-paginator")).toHaveAttribute("position", "bottom-center");
+    await expect(page.locator("#page-right")).toHaveAttribute("position", "bottom-center");
   });
 
   test("turn previews off", async ({ page }) => {
     await openFromList(page);
     await expect(next(page)).not.toHaveAttribute("title");
-    await setOption(page, "Show previews on hover");
+    await setBehavior(page, "Show previews on hover");
     await expect(next(page)).toHaveAttribute("title", /arrival reminder.*\n.*#396 {2}\(press \]\)/);
     await next(page).hover();
     await page.waitForTimeout(600); // Twice the delay before a preview opens.
@@ -243,13 +254,13 @@ test.describe("settings", () => {
   test("skip drafts", async ({ page }) => {
     await openFromList(page, 401);
     await expect(prev(page)).toHaveAttribute("href", pull(405));
-    await setOption(page, "Skip drafts");
+    await setBehavior(page, "Skip drafts");
     await expect(prev(page)).toHaveAttribute("href", pull(409));
   });
 
   test("include closed pull requests", async ({ page }) => {
     await openByLink(page, pull(CURRENT));
-    await setOption(page, "Include closed pull requests");
+    await setBehavior(page, "Include closed pull requests");
     await expect(middle(page)).toHaveText("All PRs5 of 14");
     await expect(next(page)).toHaveAttribute("href", pull(397));
   });
@@ -258,13 +269,103 @@ test.describe("settings", () => {
     await openFromList(page);
     const other = await context.newPage();
     await openByLink(other, `${BIG_REPO}/pull/5`);
-    await setOption(page, "Bottom left");
-    await expect(other.locator("#pr-paginator")).toHaveAttribute("position", "bottom-left");
+    await setLook(page, "Left");
+    await expect(other.locator("#page-right")).toHaveAttribute("position", "bottom-left");
+  });
+});
+
+test.describe("looks", () => {
+  const host = (page: Page) => page.locator("#page-right");
+  const height = async (page: Page) => (await page.locator("nav.bar").boundingBox())?.height;
+
+  test("a look brings its own corners, which can then be changed", async ({ page }) => {
+    await openFromList(page);
+    await expect(host(page)).toHaveAttribute("data-look", "github");
+    await setLook(page, "Pink", "Marker");
+    await expect(host(page)).toHaveAttribute("data-corners", "square");
+    await setLook(page, "Round");
+    await page.reload();
+    for (const [name, value] of [
+      ["look", "marker"],
+      ["marker", "pink"],
+      ["corners", "round"],
+    ] as const) {
+      await expect(host(page)).toHaveAttribute(`data-${name}`, value);
+    }
+  });
+
+  test("the bar has three sizes, and is always small in the tab bar", async ({ page }) => {
+    await openFromList(page);
+    expect(await height(page)).toBe(34);
+    await setLook(page, "Large");
+    expect(await height(page)).toBe(42);
+    await setLook(page, "Tab bar");
+    expect(await height(page)).toBe(28);
+  });
+
+  test("the settings stay clear of the bar as it grows", async ({ page }) => {
+    await openFromList(page);
+    await page.locator("#cog").click();
+    await page.getByRole("radio", { name: "Large", exact: true }).click();
+    const gap = async () => {
+      const panel = await page.locator("#settings").boundingBox();
+      const bar = await page.locator("nav.bar").boundingBox();
+      return panel && bar && bar.y - (panel.y + panel.height);
+    };
+    await expect.poll(gap).toBeCloseTo(8, 0);
+  });
+
+  test("Folio unfolds when it is pointed at", async ({ page }) => {
+    await openFromList(page);
+    await setLook(page, "Folio", "Tab bar");
+    await page.mouse.click(5, 400); // Takes the pointer and the focus off the bar.
+    const width = async () => (await page.locator("nav.bar").boundingBox())?.width;
+    await expect.poll(width).toBeLessThan(100);
+    await middle(page).hover();
+    await expect.poll(width).toBeGreaterThan(150);
+    await expect(host(page)).toHaveAttribute("position", "top");
+  });
+
+  test("Paper and Ink load the brand typeface, and keep their own theme", async ({ page }) => {
+    await openFromList(page);
+    const loaded = () =>
+      page.evaluate(() => [...document.fonts].some((font) => font.family === "Besley"));
+    expect(await loaded()).toBe(false);
+    await setLook(page, "Ink");
+    await expect.poll(loaded).toBe(true);
+    await expect(host(page)).toHaveAttribute("data-theme", "dark");
+    await setLook(page, "GitHub");
+    await expect(host(page)).toHaveAttribute("data-theme", "light");
+  });
+
+  test("the rest follow GitHub's theme", async ({ page }) => {
+    await openFromList(page);
+    const set = (mode: string, theme: string) =>
+      page.evaluate(
+        ([colorMode, darkTheme]) => {
+          Object.assign(document.documentElement.dataset, { colorMode, darkTheme });
+        },
+        [mode, theme],
+      );
+    await set("dark", "dark_high_contrast");
+    await expect(host(page)).toHaveAttribute("data-theme", "dark");
+    await set("dark", "dark_dimmed");
+    await expect(host(page)).toHaveAttribute("data-theme", "dimmed");
+    await page.emulateMedia({ colorScheme: "light" });
+    await set("auto", "dark_dimmed");
+    await expect(host(page)).toHaveAttribute("data-theme", "light");
+  });
+
+  test("a stored value that isn't an option is ignored", async ({ page, saveSettings }) => {
+    await saveSettings({ look: "neon", size: "large" });
+    await openFromList(page);
+    await expect(host(page)).toHaveAttribute("data-look", "github");
+    await expect(host(page)).toHaveAttribute("data-size", "large");
   });
 });
 
 test("leaves nothing in github.com's lasting storage", async ({ page }) => {
   await openFromList(page);
-  await setOption(page, "Skip drafts");
+  await setBehavior(page, "Skip drafts");
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
 });

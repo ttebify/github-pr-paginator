@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
-  <title>PR Paginator</title>
-  <rect width="16" height="16" rx="3" fill="#0F5E68"/>
-  <path d="M6 4H4v8h2M10 4h2v8h-2" fill="none" stroke="#FFFFFF" stroke-width="2"/>
-  <rect x="7" y="7" width="2" height="2" fill="#FFB48F"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><title>Page Right</title><path fill="#FFE53D" d="M1.5 0H16L14.5 16H0Z"></path><path fill="#15172A" d="M3 3L8 3L8 11L10 11L10 13L3 13L3 11L5 11L5 5L3 5ZM9 3L13 3L13 9L9 9L9 7L11 7L11 5L9 5Z"></path></svg>

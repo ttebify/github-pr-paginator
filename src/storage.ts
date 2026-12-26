@@ -4,24 +4,35 @@
 import { browser } from "wxt/browser";
 import type { Snapshot } from "./list";
 
-export const POSITIONS = ["bottom-left", "bottom-center", "bottom-right", "top"] as const;
-export type Position = (typeof POSITIONS)[number];
+const ON_OFF = [true, false] as const;
 
-export interface Settings {
-  position: Position;
-  previews: boolean;
-  skipDrafts: boolean;
-  includeClosed: boolean;
-}
+/** Every setting, and the values it can have. */
+const OPTIONS = {
+  look: ["github", "paper", "ink", "marker", "keys", "folio"],
+  marker: ["yellow", "orange", "pink", "green", "blue"],
+  size: ["small", "regular", "large"],
+  corners: ["square", "soft", "round"],
+  position: ["bottom-left", "bottom-center", "bottom-right", "top"],
+  previews: ON_OFF,
+  skipDrafts: ON_OFF,
+  includeClosed: ON_OFF,
+} as const;
+
+export type Settings = { [K in keyof typeof OPTIONS]: (typeof OPTIONS)[K][number] };
+export type SettingName = keyof Settings;
 
 const DEFAULTS: Settings = {
+  look: "github",
+  marker: "yellow",
+  size: "regular",
+  corners: "soft",
   position: "bottom-center",
   previews: true,
   skipDrafts: false,
   includeClosed: false,
 };
 
-const TAB_LIST_KEY = "pr-paginator:list";
+const TAB_LIST_KEY = "page-right:list";
 const LIST_KEY = "list";
 const SETTINGS_KEY = "settings";
 // Each visited PR has its own key, so tabs opened together can't overwrite
@@ -63,18 +74,40 @@ export async function saveSharedList(snap: Snapshot): Promise<void> {
 
 // --- Settings and visited marks ----------------------------------------------
 
+/** Falls back to the default for any value that is missing or not an option. */
+function parseSettings(stored: unknown): Settings {
+  const given = Object(stored) as Record<string, unknown>;
+  const valid = Object.entries(OPTIONS).filter(([name, options]) =>
+    (options as readonly unknown[]).includes(given[name]),
+  );
+  return { ...DEFAULTS, ...Object.fromEntries(valid.map(([name]) => [name, given[name]])) };
+}
+
 export interface Memory {
   readonly settings: Settings;
-  set<K extends keyof Settings>(name: K, value: Settings[K]): Promise<void>;
+  set(changes: Partial<Settings>): Promise<void>;
   isVisited(path: string): boolean;
   markVisited(path: string): Promise<void>;
   clearVisited(): Promise<void>;
 }
 
-/** Keeps settings and visited marks in memory, in step with every other tab. */
-export async function openMemory(onSettingsChanged: () => void): Promise<Memory> {
+/**
+ * Keeps settings and visited marks in memory, in step with every other tab.
+ * The callback runs for changes made in this tab and in others.
+ */
+export async function openMemory(
+  onSettingsChanged: (changed: SettingName[]) => void,
+): Promise<Memory> {
   let settings = DEFAULTS;
   const visited = new Map<string, number>();
+
+  function update(updated: Settings) {
+    const names = Object.keys(updated) as SettingName[];
+    const changed = names.filter((name) => updated[name] !== settings[name]);
+    settings = updated;
+    // This tab's own changes come back from storage too, already applied.
+    if (changed.length) onSettingsChanged(changed);
+  }
 
   browser.storage.local.onChanged.addListener((changes) => {
     for (const [key, { newValue }] of Object.entries(changes)) {
@@ -83,16 +116,11 @@ export async function openMemory(onSettingsChanged: () => void): Promise<Memory>
       else visited.set(key, newValue as number);
     }
     const change = changes[SETTINGS_KEY];
-    if (!change) return;
-    const updated = { ...DEFAULTS, ...(change.newValue as Partial<Settings> | undefined) };
-    // This tab's own changes come back here too, already applied.
-    if (JSON.stringify(updated) === JSON.stringify(settings)) return;
-    settings = updated;
-    onSettingsChanged();
+    if (change) update(parseSettings(change.newValue));
   });
 
   const stored = await browser.storage.local.get(null);
-  settings = { ...DEFAULTS, ...(stored[SETTINGS_KEY] as Partial<Settings> | undefined) };
+  settings = parseSettings(stored[SETTINGS_KEY]);
   for (const [key, at] of Object.entries(stored)) {
     if (key.startsWith(VISITED_PREFIX)) visited.set(key, at as number);
   }
@@ -101,8 +129,8 @@ export async function openMemory(onSettingsChanged: () => void): Promise<Memory>
     get settings() {
       return settings;
     },
-    async set(name, value) {
-      settings = { ...settings, [name]: value };
+    async set(changes) {
+      update({ ...settings, ...changes });
       await browser.storage.local.set({ [SETTINGS_KEY]: settings });
     },
     isVisited: (path) => visited.has(visitedKey(path)),

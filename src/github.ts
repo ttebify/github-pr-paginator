@@ -142,5 +142,19 @@ export function fetchPreview(path: string): Promise<Preview> {
   return promise;
 }
 
+export type Theme = "light" | "dark" | "dimmed";
+
+/** The kind of GitHub theme in use. Its colors come from GitHub's own CSS variables. */
+export function pageTheme(): Theme {
+  const { colorMode, lightTheme, darkTheme } = document.documentElement.dataset;
+  const dark =
+    colorMode === "dark" ||
+    (colorMode === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+  // People can pick any theme for day or night, so the name decides.
+  const name = (dark ? darkTheme : lightTheme) ?? "light";
+  if (name.startsWith("dark_dimmed")) return "dimmed";
+  return name.startsWith("dark") ? "dark" : "light";
+}
+
 /** The row with Code, Issues, Pull requests and so on. */
 export const repoTabs = () => document.querySelector('nav[aria-label="Repository"]');

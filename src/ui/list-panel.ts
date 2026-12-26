@@ -1,5 +1,5 @@
 // The panel that shows the whole list.
-import { type ListItem, parsePr, samePath } from "../list";
+import { type ListItem, pageNumber, parsePr, samePath } from "../list";
 import { h, icon } from "./dom";
 import { type Actions, STATE_NAMES, type View } from "./view";
 
@@ -16,18 +16,30 @@ function explain({ pr, snap }: View): { title: string; text: string } {
   };
 }
 
-function drawItem(item: ListItem, view: View, visited: boolean): HTMLElement {
+function drawItem(item: ListItem, index: number, view: View, visited: boolean): HTMLElement {
   const { repo, number } = parsePr(item.path) ?? view.pr;
   const state = item.state ?? "open";
   const current = samePath(item.path, view.pr.path);
+  const seen = visited && !current;
+  const page = String(pageNumber(view.snap, index));
   const by = item.author ? ` by ${item.author}` : "";
   return h(
     "a",
-    { href: item.path + view.pr.tab, "aria-current": current && "page" },
-    h("span", { class: `icon ${state}`, title: STATE_NAMES[state] }, icon(state)),
-    h("span", { class: "title" }, item.title),
-    visited && !current ? h("span", { class: "muted", title: "Seen" }, icon("check")) : h("span"),
-    h("span", { class: "meta muted" }, `${repo}#${number}${by}`),
+    {
+      href: item.path + view.pr.tab,
+      class: seen && "seen",
+      "aria-current": current && "page",
+    },
+    seen ? h("span", { title: "Seen" }, icon("tick", "tick")) : h("span"),
+    h("span", { class: `state-icon ${state}`, title: STATE_NAMES[state] }, icon(state)),
+    h(
+      "span",
+      { class: "line" },
+      h("span", { class: "title" }, item.title),
+      h("span", { class: "lead" }),
+      current ? h("mark", {}, page) : h("span", { class: "page" }, page),
+    ),
+    h("span", { class: "meta" }, `${repo}#${number}${by}`),
   );
 }
 
@@ -53,13 +65,13 @@ export function createListPanel(
         {},
         h("h2", {}, title),
         h("p", { class: "muted" }, text),
-        query && h("p", {}, h("code", {}, query)),
-        h("a", { class: "link", href: listUrl }, "Open this list on GitHub"),
+        query && h("code", { class: "query" }, query),
+        h("p", {}, h("a", { class: "link", href: listUrl }, "Open this list on GitHub")),
       ),
       h(
         "div",
         { class: "items" },
-        ...items.map((item) => drawItem(item, view, actions.isVisited(item.path))),
+        ...items.map((item, i) => drawItem(item, i, view, actions.isVisited(item.path))),
       ),
     );
   }

@@ -15,6 +15,7 @@ import {
   loadSharedList,
   loadTabList,
   openMemory,
+  type SettingName,
   type Settings,
   saveSharedList,
   saveTabList,
@@ -23,6 +24,12 @@ import { createBar } from "../ui/bar";
 import type { View } from "../ui/view";
 
 const SYNC_INTERVAL = 300;
+/** The settings that change what the bar says. The rest only change how it looks. */
+const CONTENT_SETTINGS: ReadonlySet<SettingName> = new Set([
+  "previews",
+  "skipDrafts",
+  "includeClosed",
+]);
 
 /** Remembers the list when a PR in it is clicked. */
 function captureList(event: Event) {
@@ -62,14 +69,16 @@ async function resolveView(pr: PullRequest, settings: Settings): Promise<View> {
 }
 
 async function start() {
-  const memory = await openMemory(() => refresh());
+  const memory = await openMemory((changed) => {
+    const pr = parsePr(location.pathname);
+    if (!pr) return;
+    sync();
+    if (changed.some((name) => CONTENT_SETTINGS.has(name))) void render(pr);
+  });
 
   const bar = createBar({
     getSettings: () => memory.settings,
-    onSetting(name, value) {
-      void memory.set(name, value);
-      refresh(name);
-    },
+    onSettings: (changes) => void memory.set(changes),
     isVisited: memory.isVisited,
     onClearVisited: () => void memory.clearVisited(),
     onRetry() {
@@ -91,13 +100,6 @@ async function start() {
     } catch (error) {
       if (id === run) bar.showError(error);
     }
-  }
-
-  function refresh(changed?: keyof Settings) {
-    const pr = parsePr(location.pathname);
-    if (!pr) return;
-    sync();
-    if (changed !== "position") void render(pr);
   }
 
   // GitHub changes pages without reloading, in several different ways, so

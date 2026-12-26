@@ -1,6 +1,6 @@
 # Privacy
 
-PR Paginator for GitHub sends nothing to its developer or to anyone else. It has no analytics, no error reporting and no server of its own.
+Page Right for GitHub sends nothing to its developer or to anyone else. It has no analytics, no error reporting and no server of its own.
 
 Updated December 2026
 
@@ -30,4 +30,4 @@ It asks GitHub for more pages of your list, for the repository's own list if you
 
 ## Questions
 
-[Open an issue](https://github.com/ttebify/github-pr-paginator/issues).
+[Open an issue](https://github.com/ttebify/page-right/issues).

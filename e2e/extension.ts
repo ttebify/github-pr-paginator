@@ -33,9 +33,14 @@ const ID = createHash("sha256")
   .slice(0, 32)
   .replace(/./g, (digit) => String.fromCharCode(97 + Number.parseInt(digit, 16)));
 
+interface Fixtures {
+  /** Writes settings straight to storage, as an older or newer version might have. */
+  saveSettings(settings: Record<string, unknown>): Promise<void>;
+}
+
 // Starting a browser is slow, so tests share one and clear the extension's
 // storage in between.
-export const test = base.extend<object, { browserContext: BrowserContext }>({
+export const test = base.extend<Fixtures, { browserContext: BrowserContext }>({
   browserContext: [
     // biome-ignore lint/correctness/noEmptyPattern: Playwright requires a destructured argument.
     async ({}, use) => {
@@ -52,5 +57,13 @@ export const test = base.extend<object, { browserContext: BrowserContext }>({
     // Close the last test's pages only now: the browser quits when none are left.
     for (const other of browserContext.pages()) if (other !== page) await other.close();
     await use(browserContext);
+  },
+  saveSettings: async ({ context }, use) => {
+    await use(async (settings) => {
+      const page = await context.newPage();
+      await page.goto(`chrome-extension://${ID}/manifest.json`);
+      await page.evaluate(`chrome.storage.local.set({ settings: ${JSON.stringify(settings)} })`);
+      await page.close();
+    });
   },
 });

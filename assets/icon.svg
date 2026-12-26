@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
-  <title>PR Paginator</title>
-  <rect width="96" height="96" rx="20" fill="#0F5E68"/>
-  <path d="M36 24H22v48h14M60 24h14v48H60" fill="none" stroke="#FFFFFF" stroke-width="10"/>
-  <circle cx="48" cy="48" r="9" fill="#FFB48F"/>
-</svg>

@@ -1,17 +1,17 @@
 {
-  "name": "github-pr-paginator",
+  "name": "page-right",
   "version": "0.2.0",
-  "description": "A browser extension that makes it easy to review GitHub pull requests one after another and see which ones you've already seen.",
+  "description": "Review GitHub pull requests one after another, and see which ones you've already seen.",
   "private": true,
   "type": "module",
   "license": "MIT",
   "author": "Justice Ekemezie",
-  "homepage": "https://github.com/ttebify/github-pr-paginator#readme",
+  "homepage": "https://github.com/ttebify/page-right#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ttebify/github-pr-paginator.git"
+    "url": "git+https://github.com/ttebify/page-right.git"
   },
-  "bugs": "https://github.com/ttebify/github-pr-paginator/issues",
+  "bugs": "https://github.com/ttebify/page-right/issues",
   "engines": {
     "node": ">=24"
   },

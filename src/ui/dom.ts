@@ -18,10 +18,11 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   return el;
 }
 
-export function icon(name: IconName): SVGSVGElement {
+export function icon(name: IconName, className?: string): SVGSVGElement {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 16 16");
   svg.setAttribute("aria-hidden", "true");
+  if (className) svg.setAttribute("class", className);
   const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
   path.setAttribute("d", ICONS[name]);
   svg.append(path);
